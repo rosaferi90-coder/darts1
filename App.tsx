@@ -902,7 +902,7 @@ export default function App() {
   const handleCopyStatsSummary = async () => {
     const rangeLabel = RANGE_OPTIONS.find((r) => r.key === statsRange)?.label ?? 'Összes';
     const lines = [
-      `darts1 v0.4 ? Statisztika (${rangeLabel}) ? ${state.gameMode} ${state.checkoutMode}`,
+      `darts1 v0.8 ? Statisztika (${rangeLabel}) ? ${state.gameMode} ${state.checkoutMode}`,
       ...playerStats.map(
         (ps) =>
           `${ps.name}: Átlag ${ps.avgTurn}, Min ${ps.minTurn}, Max ${ps.maxTurn}, Kiszálló ${ps.winRate} (${ps.turns} kör), Meccs ${ps.matchesWon}W/${ps.matchesLost}L (${ps.matchWinRate}), Leg ${ps.legsWon}W/${ps.legsLost}L, Set ${ps.setsWon}`
@@ -1248,7 +1248,7 @@ export default function App() {
 <ScrollView contentContainerStyle={styles.container}>
           <View style={styles.header}>
             <View>
-              <Text style={styles.title}>darts1 • v0.4</Text>
+              <Text style={styles.title}>darts1 • v0.8</Text>
               <Text style={styles.subtitle}>Meccsbeállítások</Text>
             </View>
           </View>
@@ -1399,7 +1399,7 @@ export default function App() {
         <View style={styles.header}>
           <View style={styles.flex1}>
             <Text style={styles.title} numberOfLines={1}>
-              darts1 • v0.4
+              darts1 • v0.8
             </Text>
             <Text style={styles.subtitle} numberOfLines={1}>
               {state.gameMode} • {state.checkoutMode === 'Double' ? 'Dupla' : 'Egyszerű'} • Leg:{' '}
@@ -1593,7 +1593,7 @@ export default function App() {
             <RangeSelector value={statsRange} onChange={setStatsRange} />
             <View style={styles.row}>
               <Pressable style={[styles.secondaryBtnSmall, styles.flex1]} onPress={handleCopyStatsSummary}>
-                <Text style={styles.actionText}>Összegzés másolása / nézete</Text>
+                <Text style={styles.actionText}>Összegzés másolása / megtekintése</Text>
               </Pressable>
             </View>
             {statsCopyStatus ? <Text style={styles.turnInfo}>{statsCopyStatus}</Text> : null}
