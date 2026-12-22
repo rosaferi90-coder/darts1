@@ -1412,26 +1412,46 @@ export default function App() {
         </View>
 
         <View style={styles.row}>
-          {(
-            [
-              ['score', 'Pontozó'],
-              ['stats', 'Statisztika'],
-              ['log', 'Meccsnapló'],
-              ['milestones', 'Mérföldkövek'],
-              ['board', 'Tábla'],
-            ] as [GameTab, string][]
-          ).map(([tabKey, label]) => (
-            <Pressable
-              key={tabKey}
-              style={[styles.tabBtn, styles.flex1, activeTab === tabKey && styles.chipActive]}
-              onPress={() => setActiveTab(tabKey)}
-            >
-              <Text style={[styles.tabText, activeTab === tabKey && styles.chipTextActive]}>
-                {label}
-              </Text>
-            </Pressable>
-          ))}
+          <Pressable
+            style={[styles.tabBtn, styles.flex1, activeTab === 'score' && styles.chipActive]}
+            onPress={() => setActiveTab('score')}
+          >
+            <Text style={[styles.tabText, activeTab === 'score' && styles.chipTextActive]}>
+              Pontozó
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.tabBtn, styles.flex1, activeTab !== 'score' && styles.chipActive]}
+            onPress={() => setActiveTab(activeTab === 'score' ? 'stats' : 'score')}
+          >
+            <Text style={[styles.tabText, activeTab !== 'score' && styles.chipTextActive]}>
+              Elemzés
+            </Text>
+          </Pressable>
         </View>
+
+        {activeTab !== 'score' && (
+          <View style={styles.row}>
+            {(
+              [
+                ['stats', 'Statisztika'],
+                ['log', 'Meccsnapló'],
+                ['milestones', 'Mérföldkövek'],
+                ['board', 'Tábla'],
+              ] as [GameTab, string][]
+            ).map(([tabKey, label]) => (
+              <Pressable
+                key={tabKey}
+                style={[styles.tabBtn, styles.flex1, activeTab === tabKey && styles.chipActive]}
+                onPress={() => setActiveTab(tabKey)}
+              >
+                <Text style={[styles.tabText, activeTab === tabKey && styles.chipTextActive]}>
+                  {label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
 
         {winnerName && (
           <View style={styles.banner}>
