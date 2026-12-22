@@ -9,14 +9,14 @@ import {
   View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { DartboardVisual } from './src/components/DartboardVisual';
+import { BoardTabScreen } from './src/components/BoardTabScreen';
 
 const STORAGE_KEY_V2 = 'darts1:snapshot:v2';
 const STORAGE_KEY_V1 = 'darts1:snapshot:v1';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type ScreenMode = 'setup' | 'game';
-type GameTab = 'score' | 'stats' | 'log' | 'milestones' | 'league';
+type GameTab = 'score' | 'stats' | 'log' | 'milestones' | 'league' | 'board';
 type RangeFilter = '14d' | '30d' | '360d' | 'all';
 type GameMode = 301 | 501 | 701;
 type CheckoutMode = 'Double' | 'Straight';
@@ -1326,6 +1326,7 @@ export default function App() {
               ['stats', 'Statisztika'],
               ['log', 'Meccsnapló'],
               ['milestones', 'Mérföldkövek'],
+              ['board', 'Tábla'],
             ] as [GameTab, string][]
           ).map(([tabKey, label]) => (
             <Pressable
@@ -1662,13 +1663,20 @@ export default function App() {
             </View>
           </View>
         )}
+        {activeTab === 'board' && (
+          <BoardTabScreen remainingScore={state.scores[state.activePlayer]} lastHit={state.currentDarts[state.currentDarts.length - 1]?.label} />
+        )}
       </ScrollView>
-      <DartboardVisual />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  tabBar: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 6, backgroundColor: '#0b0f17' },
+  tabBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center', backgroundColor: '#1f2937' },
+  tabBtnActive: { backgroundColor: '#2563eb' },
+  tabText: { color: '#cbd5e1', fontWeight: '600', fontSize: 13 },
+  tabTextActive: { color: '#ffffff' },
   safeArea: { flex: 1, backgroundColor: '#0b101b' },
   container: { padding: 14, gap: 10 },
   header: {
@@ -1681,16 +1689,6 @@ const styles = StyleSheet.create({
   flex1: { flex: 1 },
   title: { color: '#f3f6fc', fontSize: 22, fontWeight: '800' },
   subtitle: { color: '#9aa7bd', fontSize: 12, marginTop: 2 },
-  tabBtn: {
-    paddingVertical: 9,
-    paddingHorizontal: 6,
-    borderRadius: 10,
-    backgroundColor: '#121a2b',
-    borderWidth: 1,
-    borderColor: '#24314d',
-    alignItems: 'center',
-  },
-  tabText: { color: '#cbd5e1', fontSize: 11, fontWeight: '700' },
   rangeBtn: {
     paddingVertical: 8,
     paddingHorizontal: 4,
@@ -1855,4 +1853,8 @@ const styles = StyleSheet.create({
   bullBtn: { width: '48%' },
   numText: { color: '#f3f6fc', fontSize: 15, fontWeight: '700' },
 });
+
+
+
+
 
