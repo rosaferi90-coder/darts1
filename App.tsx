@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { DartboardVisual } from './src/components/DartboardVisual';
 
 const STORAGE_KEY_V2 = 'darts1:snapshot:v2';
 const STORAGE_KEY_V1 = 'darts1:snapshot:v1';
@@ -1662,6 +1663,7 @@ export default function App() {
           </View>
         )}
       </ScrollView>
+      <DartboardVisual />
     </SafeAreaView>
   );
 }
@@ -1853,3 +1855,4 @@ const styles = StyleSheet.create({
   bullBtn: { width: '48%' },
   numText: { color: '#f3f6fc', fontSize: 15, fontWeight: '700' },
 });
+
