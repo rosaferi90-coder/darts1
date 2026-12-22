@@ -29,13 +29,17 @@ jobs:
       - name: Accept Android SDK licenses
         shell: bash
         run: |
-          set -e
           SDKMANAGER="/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then
             SDKMANAGER="$(find /usr/local/lib/android/sdk/cmdline-tools -name sdkmanager -type f | head -n 1)"
           fi
           echo "Using: $SDKMANAGER"
-          (while true; do echo y; done) | "$SDKMANAGER" --sdk_root=/usr/local/lib/android/sdk --licenses
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root=/usr/local/lib/android/sdk --licenses >/dev/null
+          STATUS=$?
+          set -o pipefail
+          ls -la /usr/local/lib/android/sdk/licenses
+          exit $STATUS
 
       - name: Install dependencies
         run: npm install
