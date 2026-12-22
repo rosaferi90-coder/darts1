@@ -1,4 +1,4 @@
-﻿name: Build Android APK
+name: Build Android APK
 
 on:
 workflow_dispatch:
@@ -26,6 +26,10 @@ steps:
 
   - name: Install dependencies
     run: npm install
+
+  - name: Ensure gradlew is executable
+    working-directory: android
+    run: chmod +x gradlew
 
   - name: Build release APK
     env:
