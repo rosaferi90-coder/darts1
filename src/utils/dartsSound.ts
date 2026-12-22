@@ -65,28 +65,26 @@ async function playWebTone(event: SoundEvent): Promise<{ ok: boolean; error?: st
   }
 }
 
+const ttsQueue: string[] = [];
+let ttsDraining = false;
+function drainTtsQueue() {
+  if (ttsDraining || typeof window === 'undefined' || !window.speechSynthesis) return;
+  const next = ttsQueue.shift();
+  if (!next) return;
+  ttsDraining = true;
+  const synth = window.speechSynthesis;
+  const utter = new SpeechSynthesisUtterance(next);
+  utter.lang = 'hu-HU';
+  utter.rate = 1.0;
+  utter.onend = () => { ttsDraining = false; drainTtsQueue(); };
+  utter.onerror = () => { ttsDraining = false; drainTtsQueue(); };
+  synth.speak(utter);
+}
 function speakWebFallback(text: string): boolean {
-  if (Platform.OS !== 'web' || typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    return false;
-  }
-  try {
-    const synth = window.speechSynthesis;
-    synth.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    const voices = synth.getVoices?.() ?? [];
-    const huVoice = voices.find((v) => v.lang?.toLowerCase().startsWith('hu'));
-    if (huVoice) {
-      utter.voice = huVoice;
-      utter.lang = huVoice.lang;
-    } else {
-      utter.lang = 'hu-HU';
-    }
-    utter.rate = 1.0;
-    synth.speak(utter);
-    return true;
-  } catch {
-    return false;
-  }
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.speechSynthesis) return false;
+  ttsQueue.push(text.trim());
+  drainTtsQueue();
+  return true;
 }
 
 class DartsSoundEngine {

@@ -1,3 +1,8 @@
+function pickRandomStarter(playerCount: number): number {
+  if (playerCount <= 1) return 0;
+  return Math.floor(Math.random() * playerCount);
+}
+
 ﻿import React, { useEffect, useMemo, useRef, useState, useCallback} from 'react';
 import {
   Pressable,
@@ -13,6 +18,8 @@ import { BoardTabScreen } from './src/components/BoardTabScreen';
 import { MatchRecord, summarizeMatches } from './src/utils/matchHistory';
 import { playDartsFeedback } from './src/utils/dartsSound';
 import { SoundTestBar } from './src/components/SoundTestBar';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { StatsScreen } from './src/screens/StatsScreen';
 
 const STORAGE_KEY_V2 = 'darts1:snapshot:v2';
 const STORAGE_KEY_V1 = 'darts1:snapshot:v1';
@@ -438,7 +445,7 @@ function buildRoundRobinFixtures(players: string[]): LeagueFixture[] {
 
 function normalizeLeagueState(raw: unknown, fallbackPlayers: string[]): LeagueState {
   const safeFallback =
-    fallbackPlayers.length >= 2 ? fallbackPlayers : ['J?t?kos 1', 'J?t?kos 2'];
+    fallbackPlayers.length >= 2 ? fallbackPlayers : ['Játékos 1', 'Játékos 2'];
   if (!raw || typeof raw !== 'object') {
     return {
       name: 'H?zi bajnoks?g',
@@ -451,7 +458,7 @@ function normalizeLeagueState(raw: unknown, fallbackPlayers: string[]): LeagueSt
   const players =
     Array.isArray(obj.players) && obj.players.length >= 2
       ? obj.players.map((p, i) =>
-          typeof p === 'string' && p.trim() ? p.trim() : `J?t?kos ${i + 1}`
+          typeof p === 'string' && p.trim() ? p.trim() : `Játékos ${i + 1}`
         )
       : safeFallback;
 
@@ -576,8 +583,8 @@ export default function App() {
 
   const [league, setLeague] = useState<LeagueState>(() => ({
     name: 'H?zi bajnoks?g',
-    players: ['J?t?kos 1', 'J?t?kos 2'],
-    fixtures: buildRoundRobinFixtures(['J?t?kos 1', 'J?t?kos 2']),
+    players: ['Játékos 1', 'Játékos 2'],
+    fixtures: buildRoundRobinFixtures(['Játékos 1', 'Játékos 2']),
   }));
   const [leagueStatus, setLeagueStatus] = useState<string>('');
   const [leagueHydrated, setLeagueHydrated] = useState<boolean>(false);
@@ -591,7 +598,7 @@ export default function App() {
         if (raw) {
           const parsed = JSON.parse(raw) as unknown;
           setLeague((prev) => normalizeLeagueState(parsed, prev.players));
-          setLeagueStatus('Bajnoks?g ?ll?sa bet?ltve.');
+          setLeagueStatus('Bajnokság állása betöltve.');
         }
       } catch {
         // Hib?s ment?s eset?n marad az alap?rtelmezett 10 fordul?s sorsol?s
@@ -662,21 +669,21 @@ export default function App() {
   const handleGenerateLeagueFromMatch = () => {
     const roster = state.playerNames
       .slice(0, state.playerCount)
-      .map((n, i) => n.trim() || `J?t?kos ${i + 1}`);
-    const uniqueRoster = roster.length >= 2 ? roster : ['J?t?kos 1', 'J?t?kos 2'];
+      .map((n, i) => n.trim() || `Játékos ${i + 1}`);
+    const uniqueRoster = roster.length >= 2 ? roster : ['Játékos 1', 'Játékos 2'];
     setLeague({
       name: `${state.gameMode} Bajnoks?g`,
       players: uniqueRoster,
       fixtures: buildRoundRobinFixtures(uniqueRoster),
     });
-    setLeagueStatus(`10 fordul?s sorsol?s elk?sz?lt (${uniqueRoster.length} f?, 30 leg c?l).`);
+    setLeagueStatus(`10 fordulós sorsolás elkészült (${uniqueRoster.length} fő, 30 leg cél).`);
   };
 
   const handleOpenLeagueFromSetup = () => {
     const roster = state.playerNames
       .slice(0, state.playerCount)
-      .map((n, i) => n.trim() || `J?t?kos ${i + 1}`);
-    const uniqueRoster = roster.length >= 2 ? roster : ['J?t?kos 1', 'J?t?kos 2'];
+      .map((n, i) => n.trim() || `Játékos ${i + 1}`);
+    const uniqueRoster = roster.length >= 2 ? roster : ['Játékos 1', 'Játékos 2'];
     setLeague((prev) => ({
       ...prev,
       players: uniqueRoster,
@@ -724,7 +731,7 @@ export default function App() {
         setLeagueStatus('Az aktu?lis meccsben m?g nincs nyert leg.');
         return prev;
       }
-      setLeagueStatus(`?tv?ve: ${homeName} ${hLegs} - ${aLegs} ${awayName}`);
+      setLeagueStatus(`Átvéve: ${homeName} ${hLegs} - ${aLegs} ${awayName}`);
       return {
         ...prev,
         fixtures: prev.fixtures.map((f) =>
@@ -808,7 +815,7 @@ export default function App() {
   );
 
   const playerStats = useMemo(() => {
-    // Leg-blokkok bont?sa a sz?rt el?zm?nyekb?l (t?bbj?t?kos becsl?shez)
+    // Leg-blokkok bontása a szűrt előzményekből (többjátékos becsléshez)
     const legWinners: number[] = [];
     const matchWinners: number[] = [];
     let legsInCurrentMatch = 0;
@@ -893,12 +900,12 @@ export default function App() {
   }, [milestoneHistory, milestonePlayer]);
 
   const handleCopyStatsSummary = async () => {
-    const rangeLabel = RANGE_OPTIONS.find((r) => r.key === statsRange)?.label ?? '?sszes';
+    const rangeLabel = RANGE_OPTIONS.find((r) => r.key === statsRange)?.label ?? 'Összes';
     const lines = [
       `darts1 v0.4 ? Statisztika (${rangeLabel}) ? ${state.gameMode} ${state.checkoutMode}`,
       ...playerStats.map(
         (ps) =>
-          `${ps.name}: ?tlag ${ps.avgTurn}, Min ${ps.minTurn}, Max ${ps.maxTurn}, Kisz?ll? ${ps.winRate} (${ps.turns} k?r), Meccs ${ps.matchesWon}W/${ps.matchesLost}L (${ps.matchWinRate}), Leg ${ps.legsWon}W/${ps.legsLost}L, Set ${ps.setsWon}`
+          `${ps.name}: Átlag ${ps.avgTurn}, Min ${ps.minTurn}, Max ${ps.maxTurn}, Kiszálló ${ps.winRate} (${ps.turns} kör), Meccs ${ps.matchesWon}W/${ps.matchesLost}L (${ps.matchWinRate}), Leg ${ps.legsWon}W/${ps.legsLost}L, Set ${ps.setsWon}`
       ),
     ];
     const summary = lines.join('\n');
@@ -908,13 +915,13 @@ export default function App() {
       const nav = globalThis.navigator as { clipboard?: { writeText?: (t: string) => Promise<void> } } | undefined;
       if (nav?.clipboard?.writeText) {
         await nav.clipboard.writeText(summary);
-        setStatsCopyStatus('V?g?lapra m?solva.');
+        setStatsCopyStatus('Vágólapra másolva.');
         return;
       }
     } catch {
       // Fallback lent a sz?vegdobozra
     }
-    setStatsCopyStatus('?sszegz?s elk?sz?tve ? lent kijel?lhet? ?s m?solhat?.');
+    setStatsCopyStatus('Összegzés elkészítve — lent kijelölhető és másolható.');
   };
 
   const handleStartMatch = () => {
@@ -923,7 +930,7 @@ export default function App() {
     setState((prev) => {
       const base = createSnapshotFromSetup(prev, 'game');
       const randomStarter = Math.floor(Math.random() * base.playerCount);
-      setStarterNotice(`Sorsol?s: ${base.playerNames[randomStarter]} kezdi a meccset.`);
+      setStarterNotice(`Sorsolás: ${base.playerNames[randomStarter]} kezdi a meccset.`);
       return {
         ...base,
         starterIndex: randomStarter,
@@ -1432,6 +1439,7 @@ export default function App() {
           </View>
         )}
 
+        <ErrorBoundary resetKey={activeTab}>
         {activeTab === 'score' && (
           <>
             <SoundTestBar />
@@ -1585,7 +1593,7 @@ export default function App() {
             <RangeSelector value={statsRange} onChange={setStatsRange} />
             <View style={styles.row}>
               <Pressable style={[styles.secondaryBtnSmall, styles.flex1]} onPress={handleCopyStatsSummary}>
-                <Text style={styles.actionText}>?sszegz?s m?sol?sa / n?zete</Text>
+                <Text style={styles.actionText}>Összegzés másolása / nézete</Text>
               </Pressable>
             </View>
             {statsCopyStatus ? <Text style={styles.turnInfo}>{statsCopyStatus}</Text> : null}
@@ -1618,7 +1626,7 @@ export default function App() {
                 onPress={() => setLogPlayer('all')}
               >
                 <Text style={[styles.rangeText, logPlayer === 'all' && styles.chipTextActive]}>
-                  ?sszes j?t?kos
+                  Összes játékos
                 </Text>
               </Pressable>
               {activePlayerIndices.map((idx) => (
@@ -1675,7 +1683,7 @@ export default function App() {
               </View>
             ))}
 
-            <Text style={styles.cardLabel}>P?ros?t?sok</Text>
+            <Text style={styles.cardLabel}>Párosítások</Text>
             {league.fixtures.map((f) => (
               <View key={f.id} style={[styles.logRow, f.finished && styles.scoreCardActive]}>
                 <Pressable onPress={() => handleToggleFixtureResult(f.id)}>
@@ -1691,7 +1699,7 @@ export default function App() {
                     style={[styles.secondaryBtnSmall, styles.flex1]}
                     onPress={() => handleApplyCurrentMatchToFixture(f.id)}
                   >
-                    <Text style={styles.actionText}>Meccs ?tv?tele</Text>
+                    <Text style={styles.actionText}>Meccs átvétele</Text>
                   </Pressable>
                 </View>
               </View>
@@ -1709,7 +1717,7 @@ export default function App() {
                 onPress={() => setMilestonePlayer('all')}
               >
                 <Text style={[styles.rangeText, milestonePlayer === 'all' && styles.chipTextActive]}>
-                  ?sszes j?t?kos
+                  Összes játékos
                 </Text>
               </Pressable>
               {activePlayerIndices.map((idx) => (
@@ -1753,6 +1761,7 @@ export default function App() {
         {activeTab === 'board' && (
           <BoardTabScreen remainingScore={state.scores[state.activePlayer]} lastHit={state.currentDarts[state.currentDarts.length - 1]?.label} />
         )}
+        </ErrorBoundary>
       </ScrollView>
     </SafeAreaView>
   );
