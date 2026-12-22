@@ -1,0 +1,9 @@
+﻿node_modules/
+android/.gradle/
+android/app/.cxx/
+android/app/build/
+android/build/
+.expo/
+*.jks
+*.keystore
+.env*
