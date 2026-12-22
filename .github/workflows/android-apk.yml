@@ -27,8 +27,15 @@ jobs:
           java-version: 17
 
       - name: Accept Android SDK licenses
+        shell: bash
         run: |
-          yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/usr/local/lib/android/sdk --licenses >/dev/null || true
+          set -e
+          SDKMANAGER="/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find /usr/local/lib/android/sdk/cmdline-tools -name sdkmanager -type f | head -n 1)"
+          fi
+          echo "Using: $SDKMANAGER"
+          (while true; do echo y; done) | "$SDKMANAGER" --sdk_root=/usr/local/lib/android/sdk --licenses
 
       - name: Install dependencies
         run: npm install
