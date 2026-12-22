@@ -1,6 +1,15 @@
 ﻿import * as Speech from 'expo-speech';
+import { getBustBeepWavUri, getCheckoutChimeWavUri } from './toneGenerator';
 
 export type DartsSoundEvent = 'bust' | 'checkout' | 'win';
+
+export type TonePlayer = (uri: string, event: DartsSoundEvent) => Promise<void> | void;
+
+let customTonePlayer: TonePlayer | null = null;
+
+export function setDartsTonePlayer(player: TonePlayer | null) {
+  customTonePlayer = player;
+}
 
 export function speakHungarian(text: string) {
   Speech.stop();
@@ -11,28 +20,40 @@ export function speakHungarian(text: string) {
   });
 }
 
-// Ha helyi hangfájlokat használsz, itt kösd be őket a lejátszóddal:
-// - 'bust'     -> rövid csippanás (pl. 600–800 Hz, 120 ms)
-// - 'checkout' / 'win' -> csengés (pl. két-három felmenő hang)
+async function playDefaultWebTone(uri: string) {
+  const AudioCtor = (globalThis as unknown as { Audio?: new (src?: string) => { play: () => Promise<void> | void } }).Audio;
+  if (!AudioCtor) return;
+  try {
+    const audio = new AudioCtor(uri);
+    await audio.play();
+  } catch {
+    // Natív környezetben a customTonePlayer végzi a lejátszást
+  }
+}
+
 export async function playDartsFeedback(
   event: DartsSoundEvent,
   options?: { playerName?: string; scoreText?: string }
 ) {
   const namePrefix = options?.playerName ? `${options.playerName}, ` : '';
+  const isBust = event === 'bust';
+  const uri = isBust ? getBustBeepWavUri() : getCheckoutChimeWavUri();
 
-  if (event === 'bust') {
-    // 1) Itt indítsd a csippanás hangot
+  if (customTonePlayer) {
+    await customTonePlayer(uri, event);
+  } else {
+    await playDefaultWebTone(uri);
+  }
+
+  if (isBust) {
     speakHungarian(`${namePrefix}besokallt${options?.scoreText ? `, ${options.scoreText}` : ''}`);
     return;
   }
 
   if (event === 'checkout') {
-    // 2) Itt indítsd a csengést
     speakHungarian(`${namePrefix}kiszállt`);
     return;
   }
 
-  // win
-  // 3) Itt indítsd a győzelmi csengést
   speakHungarian(`${namePrefix}nyert`);
 }
