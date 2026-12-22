@@ -16,7 +16,7 @@ export function SoundTestBar() {
     setBusy(true);
     try {
       if (type === 'tts') {
-        const res = speakHungarian('Teszt: száznyolcvan, magyar hang rendben.');
+        const res = await speakHungarian('Teszt: száznyolcvan, magyar hang rendben.');
         const voices = await getHungarianVoices();
         setStatus(
           `TTS ok=${res.ok} | hu hangok: ${voices.length ? voices.join(', ') : 'NINCS'}${
@@ -92,3 +92,4 @@ const styles = StyleSheet.create({
   text: { color: '#fff', fontWeight: '600', fontSize: 13 },
   status: { color: '#e5e7eb', fontSize: 12 },
 });
+

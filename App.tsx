@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState, useCallback} from 'react';
 import {
   Pressable,
   SafeAreaView,
@@ -10,6 +10,8 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BoardTabScreen } from './src/components/BoardTabScreen';
+import { MatchRecord, summarizeMatches } from './src/utils/matchHistory';
+import { playDartsFeedback } from './src/utils/dartsSound';
 
 const STORAGE_KEY_V2 = 'darts1:snapshot:v2';
 const STORAGE_KEY_V1 = 'darts1:snapshot:v1';
@@ -350,7 +352,7 @@ function RangeSelector({
 }) {
   return (
     <View style={styles.row}>
-      {RANGE_OPTIONS.map((opt) => (
+{RANGE_OPTIONS.map((opt) => (
         <Pressable
           key={opt.key}
           style={[styles.rangeBtn, styles.flex1, value === opt.key && styles.chipActive]}
@@ -499,6 +501,77 @@ export default function App() {
     )
   );
   const [activeTab, setActiveTab] = useState<GameTab>('score');
+  const [matchRecords, setMatchRecords] = useState<MatchRecord[]>([]);
+  const matchSummary = useMemo(() => summarizeMatches(matchRecords), [matchRecords]);
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem('darts1_match_records_v1')
+      .then((rawJson) => {
+        if (!active || !rawJson) return;
+        const parsed = JSON.parse(rawJson) as MatchRecord[];
+        if (Array.isArray(parsed)) setMatchRecords(parsed);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const recordMatchOutcome = useCallback(
+    async (params: {
+      gameMode: 301 | 501 | 701;
+      players: string[];
+      winnerIndex: number;
+      humanIndex?: number;
+    }) => {
+      const humanIndex = params.humanIndex ?? 0;
+      const suffix = Math.random().toString(36).slice(2, 7);
+      const entry: MatchRecord = {
+        id: String(Date.now()) + '-' + suffix,
+        endedAt: new Date().toISOString(),
+        gameMode: params.gameMode,
+        players: params.players,
+        winnerIndex: params.winnerIndex,
+        humanIndex,
+        result: params.winnerIndex === humanIndex ? 'W' : 'L',
+      };
+      setMatchRecords((prev) => {
+        const next = [entry, ...prev].slice(0, 200);
+        AsyncStorage.setItem('darts1_match_records_v1', JSON.stringify(next)).catch(() => {});
+        return next;
+      });
+    },
+    []
+  );
+
+  const lastRecordedMatchRef = useRef<string | null>(null);
+  useEffect(() => {
+    const snap = state as any;
+    const winner = snap?.matchWinner;
+    if (winner === null || winner === undefined) {
+      lastRecordedMatchRef.current = null;
+      return;
+    }
+    const rawPlayers = Array.isArray(snap?.playerNames) ? snap.playerNames : Array.isArray(snap?.players) ? snap.players : [];
+    const playersList: string[] = rawPlayers.length
+      ? rawPlayers.map((pl: any, idx: number) => (typeof pl === 'string' ? pl : pl?.name ?? `Jatekos ${idx + 1}`))
+      : ['Jatekos 1', 'Jatekos 2'];
+    const legsKey = Array.isArray(snap?.legsWon) ? snap.legsWon.join('-') : Array.isArray(snap?.legWins) ? snap.legWins.join('-') : Array.isArray(snap?.legs) ? snap.legs.join('-') : String(snap?.legNumber ?? '');
+    const matchKey = `${winner}:${snap?.gameMode ?? 501}:${legsKey}`;
+    if (lastRecordedMatchRef.current === matchKey) return;
+    lastRecordedMatchRef.current = matchKey;
+
+    const modeVal = (snap?.gameMode === 301 || snap?.gameMode === 701 ? snap.gameMode : 501) as 301 | 501 | 701;
+    void recordMatchOutcome({
+      gameMode: modeVal,
+      players: playersList,
+      winnerIndex: winner,
+      humanIndex: 0,
+    });
+    void playDartsFeedback(winner === 0 ? 'win' : 'loss', {
+      playerName: playersList[winner],
+      scoreText: winner === 0 ? 'Gyozelem' : 'Vereseg',
+    });
+  }, [state, recordMatchOutcome]);
 
   const [league, setLeague] = useState<LeagueState>(() => ({
     name: 'H?zi bajnoks?g',
@@ -1153,7 +1226,7 @@ export default function App() {
   if (state.screen === 'setup') {
     return (
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.container}>
+<ScrollView contentContainerStyle={styles.container}>
           <View style={styles.header}>
             <View>
               <Text style={styles.title}>darts1 • v0.4</Text>
@@ -1303,7 +1376,7 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container}>
+<ScrollView contentContainerStyle={styles.container}>
         <View style={styles.header}>
           <View style={styles.flex1}>
             <Text style={styles.title} numberOfLines={1}>
@@ -1357,7 +1430,8 @@ export default function App() {
                     key={idx}
                     style={[
                       styles.scoreCard,
-                      state.playerCount > 2 ? styles.scoreCardHalf : styles.flex1,
+                      state.playerCount >
+2 ? styles.scoreCardHalf : styles.flex1,
                       isActive && styles.scoreCardActive,
                     ]}
                   >
@@ -1429,7 +1503,7 @@ export default function App() {
                   const d = state.currentDarts[i];
                   return (
                     <View key={i} style={[styles.dartBox, styles.flex1]}>
-                      <Text style={styles.dartLabel}>{d ? d.label : '-'}</Text>
+<Text style={styles.dartLabel}>{d ? d.label : '-'}</Text>
                       <Text style={styles.dartPts}>{d ? `${d.points} p` : ''}</Text>
                     </View>
                   );
@@ -1853,6 +1927,14 @@ const styles = StyleSheet.create({
   bullBtn: { width: '48%' },
   numText: { color: '#f3f6fc', fontSize: 15, fontWeight: '700' },
 });
+
+
+
+
+
+
+
+
 
 
 
