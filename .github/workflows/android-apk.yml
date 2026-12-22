@@ -44,6 +44,22 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Ensure debug keystore exists
+        shell: bash
+        run: |
+          KEYSTORE="android/app/debug.keystore"
+          if [ ! -f "$KEYSTORE" ]; then
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Ensure gradlew is executable
         working-directory: android
         run: chmod +x gradlew
