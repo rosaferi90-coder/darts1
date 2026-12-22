@@ -12,6 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BoardTabScreen } from './src/components/BoardTabScreen';
 import { MatchRecord, summarizeMatches } from './src/utils/matchHistory';
 import { playDartsFeedback } from './src/utils/dartsSound';
+import { SoundTestBar } from './src/components/SoundTestBar';
 
 const STORAGE_KEY_V2 = 'darts1:snapshot:v2';
 const STORAGE_KEY_V1 = 'darts1:snapshot:v1';
@@ -1058,6 +1059,17 @@ export default function App() {
       };
     });
 
+    const activeName = state.playerNames[state.activePlayer];
+    const nextDartsForSound = [...state.currentDarts, dart];
+    const nextRemainingForSound = state.turnStartScore - sumDarts(nextDartsForSound);
+    const isBustForSound = nextRemainingForSound < 0 || (state.checkoutMode === 'Double' && nextRemainingForSound === 1) || (state.checkoutMode === 'Double' && nextRemainingForSound === 0 && !isDouble);
+    if (isBustForSound) {
+      void playDartsFeedback('bust', { playerName: activeName, scoreText: activeName + ', Bust' });
+    } else if (nextRemainingForSound === 0) {
+      void playDartsFeedback('checkout', { playerName: activeName, scoreText: label + ', kiszallo' });
+    } else {
+      void playDartsFeedback(points === 0 ? 'miss' : 'hit', { playerName: activeName, scoreText: label + ', ' + points + ' pont' });
+    }
     setMultiplier('S');
   };
 
@@ -1422,6 +1434,7 @@ export default function App() {
 
         {activeTab === 'score' && (
           <>
+            <SoundTestBar />
             <View style={styles.wrapRow}>
               {activePlayerIndices.map((idx) => {
                 const isActive = state.activePlayer === idx && state.matchWinner === null;
@@ -1927,6 +1940,9 @@ const styles = StyleSheet.create({
   bullBtn: { width: '48%' },
   numText: { color: '#f3f6fc', fontSize: 15, fontWeight: '700' },
 });
+
+
+
 
 
 

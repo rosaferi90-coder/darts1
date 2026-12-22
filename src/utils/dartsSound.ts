@@ -1,4 +1,10 @@
-﻿import { Platform } from 'react-native';
+﻿const SOUND_MUTE_KEY = 'darts_sound_muted_v1';
+let __dartsMuted = false;
+try { if (typeof window !== 'undefined' && window.localStorage) __dartsMuted = window.localStorage.getItem(SOUND_MUTE_KEY) === '1'; } catch {}
+export function isDartsMuted(): boolean { return __dartsMuted; }
+export function setDartsMuted(muted: boolean): boolean { __dartsMuted = Boolean(muted); try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(SOUND_MUTE_KEY, __dartsMuted ? '1' : '0'); } catch {} if (__dartsMuted && typeof window !== 'undefined' && 'speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch {} } return __dartsMuted; }
+export function toggleDartsMuted(): boolean { return setDartsMuted(!__dartsMuted); }
+import { Platform } from 'react-native';
 import * as Speech from 'expo-speech';
 
 export type SoundEvent = 'hit' | 'miss' | 'bust' | 'checkout' | 'win' | 'loss' | 'test';
@@ -14,7 +20,7 @@ export interface SoundDebugResult {
   availableVoices?: string[];
 }
 
-function playWebTone(event: SoundEvent): { ok: boolean; error?: string } {
+async function playWebTone(event: SoundEvent): Promise<{ ok: boolean; error?: string; ctxState?: string }> {
   if (Platform.OS !== 'web' || typeof window === 'undefined') {
     return { ok: true };
   }
@@ -25,9 +31,7 @@ function playWebTone(event: SoundEvent): { ok: boolean; error?: string } {
     }
     const ctx: AudioContext = (window as any).__dartsAudioCtx ?? new AudioCtx();
     (window as any).__dartsAudioCtx = ctx;
-    if (ctx.state === 'suspended') {
-      void ctx.resume();
-    }
+    if (ctx.state === 'suspended') { await ctx.resume(); }
 
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -90,7 +94,7 @@ class DartsSoundEngine {
   private lastPlayAt = 0;
   private lastStatus = 'idle';
 
-  setMuted(m: boolean) {
+  setMuted(m: boolean) { setDartsMuted(m);
     this.muted = m;
   }
 
@@ -99,7 +103,7 @@ class DartsSoundEngine {
   }
 
   async play(event: SoundEvent): Promise<SoundDebugResult> {
-    if (this.muted) {
+    if (this.muted || isDartsMuted()) {
       return { ok: true, status: 'muted', toneOk: true, ttsStarted: false };
     }
     const now = Date.now();
@@ -108,7 +112,7 @@ class DartsSoundEngine {
     }
     this.lastPlayAt = now;
 
-    const tone = playWebTone(event);
+    const tone = await playWebTone(event);
     try {
       this.lastStatus = `ok:${event}`;
       return {
@@ -202,3 +206,6 @@ export async function getHungarianVoices(): Promise<string[]> {
   const all = await listVoicesSafe();
   return all.filter((v) => /hu(-|_|$)|hungarian|magyar/i.test(v));
 }
+
+
+
