@@ -1,5 +1,5 @@
 ﻿import React, { useMemo, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet , Platform} from 'react-native';
 import Svg, { G, Path, Circle, Text as SvgText } from 'react-native-svg';
 
 export type RingType = 'S_INNER' | 'T' | 'S_OUTER' | 'D' | 'BULL_25' | 'BULL_50';
@@ -113,14 +113,14 @@ export function DartboardVisual({ onSelectHit, highlightedLabel, checkoutTargets
       <Svg width={350} height={350} viewBox={viewBox}>
         <Circle cx={cx} cy={cy} r={186} fill="#090d16" />
         <G>
-          {segments.map((s) => (
+          {segments.filter((s) => typeof s.path === 'string' && s.path.length > 0 && !s.path.includes('NaN')).map((s) => (
             <Path
               key={s.key}
               d={s.path}
               fill={s.fill}
               stroke="#374151"
               strokeWidth={0.7}
-              onPress={() => onSelectHit?.({ sector: s.sector, ring: s.ring, label: s.label, points: s.points })}
+              {...(Platform.OS !== 'web' ? { onPress: () => onSelectHit?.({ sector: s.sector, ring: s.ring, label: s.label, points: s.points }) } : {})}
             />
           ))}
           {segments.filter((s) => s.showLbl).map((s) => (
@@ -144,3 +144,5 @@ const styles = StyleSheet.create({
   txt: { color: '#f9fafb', fontWeight: '700', fontSize: 12 },
   meta: { color: '#cbd5e1', fontSize: 12, fontWeight: '600' },
 });
+
+
