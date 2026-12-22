@@ -1,109 +1,204 @@
-﻿import * as Speech from 'expo-speech';
+﻿import { Platform } from 'react-native';
+import * as Speech from 'expo-speech';
 
-export type SoundEvent = 'dart' | 'triple' | 'bust' | 'checkout' | 'win' | 'loss' | string;
-
-export interface SoundFeedbackMeta {
-  playerName?: string;
-  scoreText?: string;
-}
+export type SoundEvent = 'hit' | 'miss' | 'bust' | 'checkout' | 'win' | 'loss' | 'test';
 
 export interface SoundDebugResult {
   ok: boolean;
   status: string;
   error?: string;
-  detail?: string;
-  toneOk: boolean;
+  toneOk?: boolean;
   toneError?: string;
-  ttsStarted: boolean;
-  availableVoices: string[];
+  ttsStarted?: boolean;
+  detail?: string;
+  availableVoices?: string[];
+}
+
+function playWebTone(event: SoundEvent): { ok: boolean; error?: string } {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') {
+    return { ok: true };
+  }
+  try {
+    const AudioCtx = (window as any).AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) {
+      return { ok: false, error: 'AudioContext unavailable' };
+    }
+    const ctx: AudioContext = (window as any).__dartsAudioCtx ?? new AudioCtx();
+    (window as any).__dartsAudioCtx = ctx;
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    const freqMap: Record<SoundEvent, number> = {
+      hit: 740,
+      checkout: 980,
+      win: 1046,
+      miss: 260,
+      bust: 180,
+      loss: 220,
+      test: 660,
+    };
+
+    osc.type = event === 'bust' || event === 'loss' ? 'sawtooth' : 'sine';
+    osc.frequency.setValueAtTime(freqMap[event] ?? 660, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.19);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: String(e) };
+  }
+}
+
+function speakWebFallback(text: string): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    return false;
+  }
+  try {
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    const voices = synth.getVoices?.() ?? [];
+    const huVoice = voices.find((v) => v.lang?.toLowerCase().startsWith('hu'));
+    if (huVoice) {
+      utter.voice = huVoice;
+      utter.lang = huVoice.lang;
+    } else {
+      utter.lang = 'hu-HU';
+    }
+    utter.rate = 1.0;
+    synth.speak(utter);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 class DartsSoundEngine {
   private muted = false;
-  private lastAt: Record<string, number> = {};
+  private lastPlayAt = 0;
   private lastStatus = 'idle';
 
-  setMuted(muted: boolean) { this.muted = muted; }
-  getStatus() { return this.lastStatus; }
+  setMuted(m: boolean) {
+    this.muted = m;
+  }
+
+  getStatus() {
+    return this.lastStatus;
+  }
 
   async play(event: SoundEvent): Promise<SoundDebugResult> {
     if (this.muted) {
-      return { ok: true, status: 'muted', toneOk: true, ttsStarted: false, availableVoices: [] };
+      return { ok: true, status: 'muted', toneOk: true, ttsStarted: false };
     }
     const now = Date.now();
-    if (now - (this.lastAt[event] ?? 0) < 70) {
-      return { ok: true, status: 'throttled', toneOk: true, ttsStarted: false, availableVoices: [] };
+    if (event !== 'test' && now - this.lastPlayAt < 120) {
+      return { ok: true, status: 'throttled', toneOk: true, ttsStarted: false };
     }
-    this.lastAt[event] = now;
+    this.lastPlayAt = now;
+
+    const tone = playWebTone(event);
     try {
       this.lastStatus = `ok:${event}`;
-      return { ok: true, status: this.lastStatus, toneOk: true, ttsStarted: false, availableVoices: [] };
+      return {
+        ok: tone.ok,
+        status: this.lastStatus,
+        toneOk: tone.ok,
+        toneError: tone.error,
+        ttsStarted: false,
+        detail: tone.error,
+      };
     } catch (e) {
       const msg = String(e);
       this.lastStatus = `err:${event}`;
-      return { ok: false, status: this.lastStatus, error: msg, detail: msg, toneOk: false, toneError: msg, ttsStarted: false, availableVoices: [] };
+      return { ok: false, status: this.lastStatus, error: msg, toneOk: false, toneError: msg };
     }
   }
 }
 
-export const dartsSound = new DartsSoundEngine();
+export const soundEngine = new DartsSoundEngine();
 
-export async function getHungarianVoices(): Promise<string[]> {
+export async function listVoicesSafe(): Promise<string[]> {
   try {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const v = window.speechSynthesis.getVoices?.() ?? [];
+      if (v.length) return v.map((x) => `${x.name} (${x.lang})`);
+    }
     const voices = await Speech.getAvailableVoicesAsync();
-    return voices.filter((v) => v.language?.toLowerCase().startsWith('hu')).map((v) => v.name || v.identifier);
+    return voices.map((v) => `${v.name} (${(v as any).language ?? (v as any).lang ?? ''})`);
   } catch {
     return [];
   }
 }
 
 export async function speakHungarian(text: string): Promise<SoundDebugResult> {
-  const voices = await getHungarianVoices();
   try {
+    if (Platform.OS === 'web') {
+      const ok = speakWebFallback(text);
+      return {
+        ok,
+        status: ok ? 'spoken-web' : 'speech-unavailable-web',
+        toneOk: true,
+        ttsStarted: ok,
+        detail: ok ? undefined : 'speechSynthesis not available',
+      };
+    }
     Speech.stop();
     Speech.speak(text, { language: 'hu-HU', rate: 1.0 });
-    return { ok: true, status: 'spoken', toneOk: true, ttsStarted: true, availableVoices: voices };
+    return { ok: true, status: 'spoken', toneOk: true, ttsStarted: true };
   } catch (e) {
     const msg = String(e);
-    return { ok: false, status: 'speech-error', error: msg, detail: msg, toneOk: false, ttsStarted: false, availableVoices: voices };
+    return { ok: false, status: 'speech-error', error: msg, detail: msg };
   }
 }
 
-export async function playDartsFeedback(event: SoundEvent, meta?: SoundFeedbackMeta): Promise<SoundDebugResult> {
-  const voices = await getHungarianVoices();
-  const base = await dartsSound.play(event);
+export async function playDartsFeedback(
+  event: SoundEvent,
+  meta?: { playerName?: string; scoreText?: string }
+): Promise<SoundDebugResult> {
+  const base = await soundEngine.play(event);
+  let error = base.error ?? base.toneError;
   let ttsStarted = false;
-  let error = base.error;
 
   const phrase =
-    meta?.scoreText
-      ? `${meta.playerName ? `${meta.playerName}: ` : ''}${meta.scoreText}`
-      : event === 'bust'
-        ? 'Besokalltál'
-        : event === 'checkout'
-          ? 'Kiszálló'
-          : event === 'win'
-            ? 'Győzelem'
-            : event === 'loss'
-              ? 'Vereség'
-              : '';
+    meta?.scoreText ??
+    (meta?.playerName ? `${meta.playerName}, ${event}` : event);
 
-  if (phrase && !dartsSound['muted']) {
-    try {
+  try {
+    if (Platform.OS === 'web') {
+      ttsStarted = speakWebFallback(phrase);
+    } else {
       Speech.stop();
       Speech.speak(phrase, { language: 'hu-HU', rate: 1.0 });
       ttsStarted = true;
-    } catch (e) {
-      error = String(e);
     }
+  } catch (e) {
+    error = String(e);
   }
 
   return {
-    ...base,
     ok: base.ok && !error,
+    status: base.status,
+    toneOk: base.toneOk,
+    toneError: base.toneError,
+    ttsStarted,
     error,
     detail: error ?? base.detail,
-    ttsStarted,
-    availableVoices: voices,
   };
+}
+
+export async function getHungarianVoices(): Promise<string[]> {
+  const all = await listVoicesSafe();
+  return all.filter((v) => /hu(-|_|$)|hungarian|magyar/i.test(v));
 }
