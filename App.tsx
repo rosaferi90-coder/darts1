@@ -16,6 +16,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BoardTabScreen } from './src/components/BoardTabScreen';
 import { MatchRecord, summarizeMatches } from './src/utils/matchHistory';
+import { computeOverallLogSummary, LogTurnLike } from './src/utils/matchLogMetrics';
 import { playDartsFeedback } from './src/utils/dartsSound';
 import { SoundTestBar } from './src/components/SoundTestBar';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
@@ -1683,6 +1684,43 @@ export default function App() {
                 </View>
               ))
             )}
+          {/* matchLogExtraSummary */}
+            {(() => {
+              const filteredHistory = filterHistoryByRange(state.history, logRange).filter((t) =>
+                logPlayer === 'all' ? true : t.playerIndex === logPlayer,
+              );
+              const playerFilterIdx = logPlayer === 'all' ? 0 : logPlayer;
+              const summary = computeOverallLogSummary(
+                filteredHistory.length > 0
+                  ? [
+                      {
+                        turns: filteredHistory as LogTurnLike[],
+                        won: matchSummary.wins >= matchSummary.losses ? true : false,
+                      },
+                    ]
+                  : [],
+              );
+              const totalDecided = matchSummary.wins + matchSummary.losses;
+              const winPct = totalDecided > 0 ? ((matchSummary.wins / totalDecided) * 100).toFixed(1) : '0.0';
+              const checkoutPct =
+                summary.checkoutEfficiencyPct !== null
+                  ? `${summary.checkoutEfficiencyPct.toFixed(1)}%`
+                  : '0.0%';
+              return (
+                <View style={styles.card}>
+                  <Text style={styles.cardLabel}>Részletes bontás (szűrt időszak)</Text>
+                  <Text style={styles.subtitle}>
+                    Mérlege: {matchSummary.wins} nyertes / {matchSummary.losses} vesztes ({winPct}%)
+                  </Text>
+                  <Text style={styles.subtitle}>
+                    Eldobott nyilak: {summary.totalDarts} • Kiszállóra eldobott nyilak: {summary.totalCheckoutDarts} • Kiszállási arány: {checkoutPct}
+                  </Text>
+                  <Text style={styles.subtitle}>
+                    Játékos-nézet index: {playerFilterIdx + 1}
+                  </Text>
+                </View>
+              );
+            })()}
           </View>
         )}
 

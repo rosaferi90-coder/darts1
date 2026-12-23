@@ -283,46 +283,79 @@ function DartboardVisual({
     return `M ${p1.x} ${p1.y} A ${rOut} ${rOut} 0 0 1 ${p2.x} ${p2.y} L ${p3.x} ${p3.y} A ${rIn} ${rIn} 0 0 0 ${p4.x} ${p4.y} Z`;
   };
 
-  const getSectorFill = (sec: number, altDark: boolean) => {
+  const getPlayerMarkerColor = (sec: number) => {
     const entry = sectorStats.get(sec);
-    if (!entry || entry.total === 0) return altDark ? '#111827' : '#1f2937';
-    const active = players.filter((p) => (entry.byPlayer[p.index] ?? 0) > 0);
+    if (!entry || entry.total === 0) return null;
     if (selectedPlayer !== 'all') {
-      const p = players.find((pl) => pl.index === selectedPlayer);
-      return p ? p.color : '#2563eb';
+      return players.find((pl) => pl.index === selectedPlayer)?.color ?? '#2563eb';
     }
+    const active = players.filter((pl) => (entry.byPlayer[pl.index] ?? 0) > 0);
     if (active.length === 1) return active[0].color;
-    return '#e2e8f0';
+    if (active.length > 1) return '#f8fafc';
+    return null;
   };
+
+  const bullMarker = getPlayerMarkerColor(25);
 
   return (
     <View style={svgStyles.wrap}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <circle cx={cx} cy={cy} r={134} fill="#090d16" stroke="#334155" strokeWidth={2} />
+        <circle cx={cx} cy={cy} r={136} fill="#090d16" stroke="#475569" strokeWidth={2} />
         {sectors.map((sec, idx) => {
           const start = idx * 18 - 9;
           const end = start + 18;
-          const isAlt = idx % 2 === 1;
-          const fill = getSectorFill(sec, isAlt);
+          const isEven = idx % 2 === 0;
+          const singleFill = isEven ? '#0f172a' : '#f8fafc';
+          const ringFill = isEven ? '#dc2626' : '#16a34a';
+          const labelFill = isEven ? '#f8fafc' : '#0f172a';
           const isSelected = selectedSector === sec;
-          const labelPos = polar(122, idx * 18);
+          const markerColor = getPlayerMarkerColor(sec);
+          const labelPos = polar(123, idx * 18);
+
           return (
-            <g key={sec} onClick={() => onSelectSector(isSelected ? null : sec)} style={{ cursor: 'pointer' }}>
-              <path d={wedgePath(18, 110, start, end)} fill={fill} fillOpacity={0.82} stroke="#0b101b" strokeWidth={1.2} />
+            <g
+              key={sec}
+              onClick={() => onSelectSector(isSelected ? null : sec)}
+              style={{ cursor: 'pointer' }}
+            >
               <path
-                d={wedgePath(96, 110, start, end)}
-                fill={isSelected ? '#f8fafc' : fill}
-                fillOpacity={isSelected ? 0.95 : 0.65}
-                stroke="#0b101b"
-                strokeWidth={1}
+                d={wedgePath(18, 110, start, end)}
+                fill={singleFill}
+                stroke="#94a3b8"
+                strokeWidth={0.8}
               />
-              <path d={wedgePath(58, 68, start, end)} fill={fill} fillOpacity={0.95} stroke="#0b101b" strokeWidth={1} />
+              <path
+                d={wedgePath(97, 110, start, end)}
+                fill={ringFill}
+                stroke="#cbd5e1"
+                strokeWidth={0.9}
+              />
+              <path
+                d={wedgePath(58, 68, start, end)}
+                fill={ringFill}
+                stroke="#cbd5e1"
+                strokeWidth={0.9}
+              />
+              {markerColor && (
+                <path
+                  d={wedgePath(111, 115, start + 1, end - 1)}
+                  fill={markerColor}
+                />
+              )}
+              {isSelected && (
+                <path
+                  d={wedgePath(18, 115, start, end)}
+                  fill="none"
+                  stroke="#facc15"
+                  strokeWidth={2.4}
+                />
+              )}
               <text
                 x={labelPos.x}
                 y={labelPos.y}
-                fill="#f8fafc"
+                fill={markerColor ? markerColor : labelFill}
                 fontSize="11"
-                fontWeight="700"
+                fontWeight="800"
                 textAnchor="middle"
                 dominantBaseline="central"
               >
@@ -331,12 +364,30 @@ function DartboardVisual({
             </g>
           );
         })}
-        <circle cx={cx} cy={cy} r={18} fill="#15803d" stroke="#0b101b" strokeWidth={1.5} onClick={() => onSelectSector(25)} />
-        <circle cx={cx} cy={cy} r={8.5} fill="#dc2626" stroke="#0b101b" strokeWidth={1.2} onClick={() => onSelectSector(25)} />
+        <circle
+          cx={cx}
+          cy={cy}
+          r={18}
+          fill="#16a34a"
+          stroke={bullMarker ?? '#cbd5e1'}
+          strokeWidth={bullMarker ? 2.5 : 1.5}
+          onClick={() => onSelectSector(selectedSector === 25 ? null : 25)}
+        />
+        <circle
+          cx={cx}
+          cy={cy}
+          r={8.5}
+          fill="#dc2626"
+          stroke={selectedSector === 25 ? '#facc15' : '#f8fafc'}
+          strokeWidth={selectedSector === 25 ? 2.2 : 1.2}
+          onClick={() => onSelectSector(selectedSector === 25 ? null : 25)}
+        />
       </svg>
       {selectedSector !== null && (
         <Pressable onPress={() => onSelectSector(null)} style={svgStyles.clearBtn}>
-          <Text style={svgStyles.clearText}>Kijelölés törlése ({selectedSector === 25 ? 'BULL' : selectedSector})</Text>
+          <Text style={svgStyles.clearText}>
+            Kijelölés törlése ({selectedSector === 25 ? 'BULL' : selectedSector})
+          </Text>
         </Pressable>
       )}
     </View>
