@@ -1770,6 +1770,102 @@ export default function App() {
                 </View>
               );
             })()}
+          {/* matchRecordsList */}
+          {(() => {
+            const rangeKey = String(logRange);
+            const rangeCutoffMs =
+              rangeKey === '24h' || rangeKey === 'today' || rangeKey === '1d'
+                ? Date.now() - 24 * 60 * 60 * 1000
+                : rangeKey === '7d' || rangeKey === 'week'
+                  ? Date.now() - 7 * 24 * 60 * 60 * 1000
+                  : rangeKey === '30d' || rangeKey === 'month'
+                    ? Date.now() - 30 * 24 * 60 * 60 * 1000
+                    : 0;
+
+            const filteredMatches = matchRecords.filter((rec) => {
+              const endedMs = Date.parse(rec.endedAt);
+              if (rangeCutoffMs > 0 && Number.isFinite(endedMs) && endedMs < rangeCutoffMs) {
+                return false;
+              }
+              if (logPlayer === 'all') return true;
+              const targetName = state.playerNames[logPlayer];
+              const byStats = rec.playerStats?.some((ps) => ps.playerIndex === logPlayer);
+              const byName = targetName ? rec.players.includes(targetName) : false;
+              return Boolean(byStats || byName || rec.winnerIndex === logPlayer);
+            });
+
+            return (
+              <View style={[styles.card, styles.telemetryCard]}>
+                <Text style={styles.cardLabel}>Lezárt meccsek (mentett statisztikával)</Text>
+                {filteredMatches.length === 0 ? (
+                  <Text style={styles.scoreMeta}>
+                    Nincs mentett meccs a kiválasztott szűrőkkel.
+                  </Text>
+                ) : (
+                  <View style={{ gap: 6, marginTop: 6 }}>
+                    {filteredMatches.slice(0, 25).map((rec) => {
+                      const focusIdx = logPlayer === 'all' ? rec.winnerIndex : logPlayer;
+                      const focusName = state.playerNames[focusIdx];
+                      const stat = rec.playerStats?.find(
+                        (ps) =>
+                          ps.playerIndex === focusIdx ||
+                          (focusName ? ps.playerName === focusName : false),
+                      );
+                      const aggregatedStats =
+                        logPlayer === 'all' && Array.isArray(rec.playerStats) && rec.playerStats.length > 0
+                          ? rec.playerStats.reduce(
+                              (acc, ps) => ({
+                                dartsThrown: acc.dartsThrown + ps.dartsThrown,
+                                checkoutDarts: acc.checkoutDarts + ps.checkoutDarts,
+                                checkoutsHit: acc.checkoutsHit + ps.checkoutsHit,
+                              }),
+                              { dartsThrown: 0, checkoutDarts: 0, checkoutsHit: 0 },
+                            )
+                          : stat ?? null;
+
+                      const isWinForView =
+                        logPlayer === 'all' ? rec.result === 'W' : rec.winnerIndex === logPlayer;
+                      const checkoutPct =
+                        aggregatedStats && aggregatedStats.checkoutDarts > 0
+                          ? `${((aggregatedStats.checkoutsHit / aggregatedStats.checkoutDarts) * 100).toFixed(1)}%`
+                          : 'n/a';
+                      const dateLabel = Number.isFinite(Date.parse(rec.endedAt))
+                        ? new Date(rec.endedAt).toLocaleString('hu-HU', {
+                            month: '2-digit',
+                            day: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : rec.endedAt;
+
+                      return (
+                        <View
+                          key={rec.id}
+                          style={[
+                            styles.logRow,
+                            styles.playerTelemetryRow,
+                            !isWinForView && styles.playerTelemetryRowLoss,
+                          ]}
+                        >
+                          <Text style={[styles.logMain, styles.tabularText]}>
+                            {isWinForView ? 'GY' : 'V'} • {rec.gameMode} •{' '}
+                            {rec.players.join(' vs ') || 'Meccs'} (Győztes:{' '}
+                            {rec.players[rec.winnerIndex] ?? `J${rec.winnerIndex + 1}`})
+                          </Text>
+                          <Text style={[styles.scoreMeta, styles.tabularText]}>
+                            {dateLabel}
+                            {aggregatedStats
+                              ? ` • Nyilak: ${aggregatedStats.dartsThrown} • Kiszállóra: ${aggregatedStats.checkoutDarts} • Kiszállás: ${checkoutPct}`
+                              : ' • Korábbi meccs (nincs mentett playerStats)'}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+            );
+          })()}
           </View>
         )}
 
