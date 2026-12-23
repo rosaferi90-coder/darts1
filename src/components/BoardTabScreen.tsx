@@ -200,7 +200,7 @@ export function BoardTabScreen({
         contentContainerStyle={svgStyles.scrollCenter}
         showsHorizontalScrollIndicator
       >
-        <View style={{ width: 280 * zoomScale, height: 280 * zoomScale, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 320 * zoomScale, height: 320 * zoomScale, alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ transform: [{ scale: zoomScale }] }}>
             <DartboardVisual
               sectorStats={sectorStats}
@@ -266,7 +266,7 @@ function DartboardVisual({
   onSelectSector: (sec: number | null) => void;
 }) {
   const sectors = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
-  const size = 280;
+  const size = 320;
   const cx = size / 2;
   const cy = size / 2;
 
@@ -300,17 +300,17 @@ function DartboardVisual({
   return (
     <View style={svgStyles.wrap}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <circle cx={cx} cy={cy} r={136} fill="#090d16" stroke="#475569" strokeWidth={2} />
+        <circle cx={cx} cy={cy} r={154} fill="#090d16" stroke="#475569" strokeWidth={2} />
+        <circle cx={cx} cy={cy} r={126} fill="#050811" stroke="#334155" strokeWidth={1.2} />
         {sectors.map((sec, idx) => {
           const start = idx * 18 - 9;
           const end = start + 18;
           const isEven = idx % 2 === 0;
           const singleFill = isEven ? '#0f172a' : '#f8fafc';
           const ringFill = isEven ? '#dc2626' : '#16a34a';
-          const labelFill = isEven ? '#f8fafc' : '#0f172a';
           const isSelected = selectedSector === sec;
           const markerColor = getPlayerMarkerColor(sec);
-          const labelPos = polar(123, idx * 18);
+          const labelPos = polar(140, idx * 18);
 
           return (
             <g
@@ -319,42 +319,45 @@ function DartboardVisual({
               style={{ cursor: 'pointer' }}
             >
               <path
-                d={wedgePath(18, 110, start, end)}
+                d={wedgePath(20, 122, start, end)}
                 fill={singleFill}
                 stroke="#94a3b8"
                 strokeWidth={0.8}
               />
               <path
-                d={wedgePath(97, 110, start, end)}
+                d={wedgePath(107, 122, start, end)}
                 fill={ringFill}
                 stroke="#cbd5e1"
                 strokeWidth={0.9}
               />
               <path
-                d={wedgePath(58, 68, start, end)}
+                d={wedgePath(64, 75, start, end)}
                 fill={ringFill}
                 stroke="#cbd5e1"
                 strokeWidth={0.9}
               />
               {markerColor && (
                 <path
-                  d={wedgePath(111, 115, start + 1, end - 1)}
+                  d={wedgePath(123, 127, start + 1, end - 1)}
                   fill={markerColor}
                 />
               )}
               {isSelected && (
                 <path
-                  d={wedgePath(18, 115, start, end)}
+                  d={wedgePath(20, 127, start, end)}
                   fill="none"
                   stroke="#facc15"
-                  strokeWidth={2.4}
+                  strokeWidth={2.5}
                 />
               )}
               <text
                 x={labelPos.x}
                 y={labelPos.y}
-                fill={markerColor ? markerColor : labelFill}
-                fontSize="11"
+                fill={isSelected ? '#facc15' : markerColor ?? '#f8fafc'}
+                stroke="#090d16"
+                strokeWidth={0.6}
+                paintOrder="stroke"
+                fontSize="12"
                 fontWeight="800"
                 textAnchor="middle"
                 dominantBaseline="central"
@@ -367,7 +370,7 @@ function DartboardVisual({
         <circle
           cx={cx}
           cy={cy}
-          r={18}
+          r={20}
           fill="#16a34a"
           stroke={bullMarker ?? '#cbd5e1'}
           strokeWidth={bullMarker ? 2.5 : 1.5}
@@ -376,7 +379,7 @@ function DartboardVisual({
         <circle
           cx={cx}
           cy={cy}
-          r={8.5}
+          r={9.5}
           fill="#dc2626"
           stroke={selectedSector === 25 ? '#facc15' : '#f8fafc'}
           strokeWidth={selectedSector === 25 ? 2.2 : 1.2}
