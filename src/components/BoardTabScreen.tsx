@@ -1,3 +1,4 @@
+import { getCheckoutSuggestion } from '../utils/checkoutGuide';
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 

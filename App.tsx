@@ -3,7 +3,8 @@ function pickRandomStarter(playerCount: number): number {
   return Math.floor(Math.random() * playerCount);
 }
 
-﻿import React, { useEffect, useMemo, useRef, useState, useCallback} from 'react';
+﻿import { matchesToJson, matchesToCsv } from './src/utils/matchExport';
+import React, { useEffect, useMemo, useRef, useState, useCallback} from 'react';
 import {
   Pressable,
   SafeAreaView,
