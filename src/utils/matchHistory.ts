@@ -4,6 +4,13 @@
   dartsThrown: number;
   checkoutDarts: number;
   checkoutsHit: number;
+  pressureCheckoutDarts?: number;
+  pressureCheckoutsHit?: number;
+  bestCheckout?: number;
+  bestLegDarts?: number;
+  count180?: number;
+  count140Plus?: number;
+  count100Plus?: number;
 }
 
 export interface MatchRecord {
