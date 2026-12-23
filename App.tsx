@@ -496,6 +496,23 @@ function normalizeLeagueState(raw: unknown, fallbackPlayers: string[]): LeagueSt
   };
 }
 
+
+function pickRandomStarterIndex(playerCount: number): number {
+  if (playerCount <= 1) return 0;
+  const cryptoObj = globalThis.crypto;
+  if (cryptoObj?.getRandomValues) {
+    const maxUnbiased = Math.floor(0xffffffff / playerCount) * playerCount;
+    const buf = new Uint32Array(1);
+    let value = 0;
+    do {
+      cryptoObj.getRandomValues(buf);
+      value = buf[0];
+    } while (value >= maxUnbiased);
+    return value % playerCount;
+  }
+  return Math.floor(Math.random() * playerCount);
+}
+
 export default function App() {
   const [state, setState] = useState<SnapshotV2>(() =>
     createSnapshotFromSetup(

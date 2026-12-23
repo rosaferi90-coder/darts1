@@ -1,6 +1,7 @@
 import { getCheckoutSuggestion } from '../utils/checkoutGuide';
+import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {Pressable, ScrollView, StyleSheet, Text, View, Platform} from 'react-native';
 
 export type BoardRange = '14d' | '30d' | '360d' | 'all';
 
@@ -305,6 +306,122 @@ function DartboardVisual({
   };
 
   const bullSegments = getPlayerSegments(25);
+
+  if (Platform.OS !== 'web') {
+    return (
+      <View style={svgStyles.wrap}>
+        <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <Circle cx={cx} cy={cy} r={155} fill="#050811" stroke="#334155" strokeWidth={2} />
+        <Circle cx={cx} cy={cy} r={128} fill="#070c17" stroke="#475569" strokeWidth={1.2} />
+        {sectors.map((sec, idx) => {
+          const start = idx * 18 - 9;
+          const end = start + 18;
+          const isEven = idx % 2 === 0;
+          const singleFill = isEven ? '#0f172a' : '#f8fafc';
+          const ringFill = isEven ? '#dc2626' : '#16a34a';
+          const isSelected = selectedSector === sec;
+          const segments = getPlayerSegments(sec);
+          const primaryMarker = segments.length === 1 ? segments[0].color : segments.length > 1 ? '#facc15' : null;
+          const labelPos = polar(141, idx * 18);
+
+          let cursorDeg = start + 0.8;
+          const usableSpan = 16.4;
+
+          return (
+            <G
+              key={sec}
+              onPress={() => onSelectSector(isSelected ? null : sec)}
+              
+            >
+              <Path
+                d={wedgePath(20, 122, start, end)}
+                fill={singleFill}
+                stroke="#94a3b8"
+                strokeWidth={0.8}
+              />
+              <Path
+                d={wedgePath(107, 122, start, end)}
+                fill={ringFill}
+                stroke="#cbd5e1"
+                strokeWidth={0.9}
+              />
+              <Path
+                d={wedgePath(64, 75, start, end)}
+                fill={ringFill}
+                stroke="#cbd5e1"
+                strokeWidth={0.9}
+              />
+              {segments.map((seg, sIdx) => {
+                const segSpan = Math.max(2.2, usableSpan * seg.ratio);
+                const segStart = cursorDeg;
+                const segEnd = Math.min(end - 0.6, segStart + segSpan);
+                cursorDeg = segEnd + 0.3;
+                return (
+                  <Path
+                    key={`${sec}-${sIdx}`}
+                    d={wedgePath(123, 128, segStart, segEnd)}
+                    fill={seg.color}
+                  />
+                );
+              })}
+              {isSelected && (
+                <Path
+                  d={wedgePath(20, 128, start, end)}
+                  fill="none"
+                  stroke="#facc15"
+                  strokeWidth={2.5}
+                />
+              )}
+              <SvgText
+                x={labelPos.x}
+                y={labelPos.y}
+                fill={isSelected ? '#facc15' : primaryMarker ?? '#f8fafc'}
+                stroke="#050811"
+                strokeWidth={0.7}
+                fontSize="12"
+                fontWeight="800"
+                textAnchor="middle"
+              >
+                {sec}
+              </SvgText>
+            </G>
+          );
+        })}
+        {bullSegments.map((seg, bIdx) => {
+          const span = 360 * seg.ratio;
+          const startDeg = bIdx * 360 * (bullSegments[bIdx - 1]?.ratio ?? 0);
+          return (
+            <Path
+              key={`bull-${bIdx}`}
+              d={wedgePath(18.5, 22, startDeg, startDeg + Math.max(12, span))}
+              fill="none"
+              stroke={seg.color}
+              strokeWidth={2.6}
+            />
+          );
+        })}
+        <Circle
+          cx={cx}
+          cy={cy}
+          r={20}
+          fill="#16a34a"
+          stroke={bullSegments[0]?.color ?? '#cbd5e1'}
+          strokeWidth={bullSegments.length > 0 ? 2.2 : 1.5}
+          onPress={() => onSelectSector(selectedSector === 25 ? null : 25)}
+        />
+        <Circle
+          cx={cx}
+          cy={cy}
+          r={9.5}
+          fill="#dc2626"
+          stroke={selectedSector === 25 ? '#facc15' : '#f8fafc'}
+          strokeWidth={selectedSector === 25 ? 2.2 : 1.2}
+          onPress={() => onSelectSector(selectedSector === 25 ? null : 25)}
+        />
+        </Svg>
+      </View>
+    );
+  }
 
   return (
     <View style={svgStyles.wrap}>
