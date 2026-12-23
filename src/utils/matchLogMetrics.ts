@@ -145,3 +145,80 @@ export function computeOverallLogSummary(matches: LogMatchLike[]) {
     checkoutEfficiencyPct,
   };
 }
+
+
+export interface PlayerMatchSummaryRow {
+  playerIndex: number;
+  playerName: string;
+  played: number;
+  wins: number;
+  losses: number;
+  winRatePct: number;
+  dartsThrown: number;
+  checkoutDarts: number;
+  checkoutsHit: number;
+  checkoutRatePct: number | null;
+}
+
+export function computePerPlayerMatchStats(params: {
+  playerNames: string[];
+  playerIndices: number[];
+  matchRecords: {
+    players?: string[];
+    winnerIndex?: number;
+    humanIndex?: number;
+    result?: 'W' | 'L';
+  }[];
+  turns: LogTurnLike[];
+}): PlayerMatchSummaryRow[] {
+  const { playerNames, playerIndices, matchRecords, turns } = params;
+  const indices =
+    playerIndices.length > 0
+      ? playerIndices
+      : Array.from({ length: Math.max(playerNames.length, 1) }, (_, i) => i);
+
+  return indices.map((idx) => {
+    const name = playerNames[idx] ?? `Játékos ${idx + 1}`;
+    let played = 0;
+    let wins = 0;
+    let losses = 0;
+
+    for (const rec of matchRecords) {
+      const players = Array.isArray(rec.players) ? rec.players : [];
+      const inMatch =
+        players.includes(name) ||
+        rec.winnerIndex === idx ||
+        (players.length === 0 && idx === 0);
+      if (!inMatch) continue;
+
+      played += 1;
+      if (typeof rec.winnerIndex === 'number') {
+        if (rec.winnerIndex === idx) wins += 1;
+        else losses += 1;
+      } else if (idx === (rec.humanIndex ?? 0)) {
+        if (rec.result === 'W') wins += 1;
+        else if (rec.result === 'L') losses += 1;
+      }
+    }
+
+    const playerTurns = turns.filter((t) => (t.playerIndex ?? 0) === idx);
+    const turnSummary = computeOverallLogSummary(
+      playerTurns.length > 0 ? [{ turns: playerTurns }] : [],
+    );
+
+    const winRatePct = played > 0 ? Number(((wins / played) * 100).toFixed(1)) : 0;
+
+    return {
+      playerIndex: idx,
+      playerName: name,
+      played,
+      wins,
+      losses,
+      winRatePct,
+      dartsThrown: turnSummary.totalDarts,
+      checkoutDarts: turnSummary.totalCheckoutDarts,
+      checkoutsHit: playerTurns.filter((t) => t.wonLeg || t.wonSet).length,
+      checkoutRatePct: turnSummary.checkoutEfficiencyPct,
+    };
+  });
+}

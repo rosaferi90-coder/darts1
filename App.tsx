@@ -16,7 +16,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BoardTabScreen } from './src/components/BoardTabScreen';
 import { MatchRecord, summarizeMatches } from './src/utils/matchHistory';
-import { computeOverallLogSummary, LogTurnLike } from './src/utils/matchLogMetrics';
+import { computeOverallLogSummary, computePerPlayerMatchStats, LogTurnLike } from './src/utils/matchLogMetrics';
 import { playDartsFeedback } from './src/utils/dartsSound';
 import { SoundTestBar } from './src/components/SoundTestBar';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
@@ -1684,40 +1684,72 @@ export default function App() {
                 </View>
               ))
             )}
-          {/* matchLogExtraSummary */}
-            {(() => {
+          {/* matchLogExtraSummary */}{(() => {
               const filteredHistory = filterHistoryByRange(state.history, logRange).filter((t) =>
                 logPlayer === 'all' ? true : t.playerIndex === logPlayer,
               );
-              const playerFilterIdx = logPlayer === 'all' ? 0 : logPlayer;
+              const rangeHistory = filterHistoryByRange(state.history, logRange);
               const summary = computeOverallLogSummary(
                 filteredHistory.length > 0
                   ? [
                       {
                         turns: filteredHistory as LogTurnLike[],
-                        won: matchSummary.wins >= matchSummary.losses ? true : false,
+                        won: matchSummary.wins >= matchSummary.losses,
                       },
                     ]
                   : [],
               );
+              const perPlayerRows = computePerPlayerMatchStats({
+                playerNames: state.playerNames,
+                playerIndices: activePlayerIndices,
+                matchRecords,
+                turns: rangeHistory as LogTurnLike[],
+              });
+              const visibleRows =
+                logPlayer === 'all'
+                  ? perPlayerRows
+                  : perPlayerRows.filter((r) => r.playerIndex === logPlayer);
+
+              const totalRecordedMatches = matchRecords.length;
               const totalDecided = matchSummary.wins + matchSummary.losses;
-              const winPct = totalDecided > 0 ? ((matchSummary.wins / totalDecided) * 100).toFixed(1) : '0.0';
+              const winPct =
+                totalDecided > 0 ? ((matchSummary.wins / totalDecided) * 100).toFixed(1) : '0.0';
               const checkoutPct =
                 summary.checkoutEfficiencyPct !== null
                   ? `${summary.checkoutEfficiencyPct.toFixed(1)}%`
                   : '0.0%';
+
               return (
                 <View style={styles.card}>
                   <Text style={styles.cardLabel}>Részletes bontás (szűrt időszak)</Text>
                   <Text style={styles.subtitle}>
-                    Mérlege: {matchSummary.wins} nyertes / {matchSummary.losses} vesztes ({winPct}%)
+                    Lejátszott meccsek: {totalRecordedMatches} • Mérleg: {matchSummary.wins} nyertes / {matchSummary.losses} vesztes ({winPct}%)
                   </Text>
                   <Text style={styles.subtitle}>
                     Eldobott nyilak: {summary.totalDarts} • Kiszállóra eldobott nyilak: {summary.totalCheckoutDarts} • Kiszállási arány: {checkoutPct}
                   </Text>
-                  <Text style={styles.subtitle}>
-                    Játékos-nézet index: {playerFilterIdx + 1}
-                  </Text>
+                  {/* perPlayerLogCards */}
+                  <View style={{ gap: 6, marginTop: 8 }}>
+                    {visibleRows.map((row) => (
+                      <Pressable
+                        key={row.playerIndex}
+                        style={[
+                          styles.logRow,
+                          logPlayer === row.playerIndex && styles.scoreCardActive,
+                        ]}
+                        onPress={() =>
+                          setLogPlayer((prev) => (prev === row.playerIndex ? 'all' : row.playerIndex))
+                        }
+                      >
+                        <Text style={styles.logMain}>
+                          {row.playerName} — {row.played} meccs ({row.wins} GY / {row.losses} V • {row.winRatePct.toFixed(1)}%)
+                        </Text>
+                        <Text style={styles.scoreMeta}>
+                          Nyilak: {row.dartsThrown} • Kiszállóra: {row.checkoutDarts} • Kiszállás: {row.checkoutRatePct !== null ? `${row.checkoutRatePct.toFixed(1)}%` : '0.0%'}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
                 </View>
               );
             })()}
