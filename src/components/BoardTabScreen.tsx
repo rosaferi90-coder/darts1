@@ -1,40 +1,244 @@
-﻿import React from 'react';
-import { ScrollView, View, Text, StyleSheet } from 'react-native';
-import { DartboardVisual } from './DartboardVisual';
+﻿import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-interface BoardTabScreenProps {
-  lastHit?: string;
-  remainingScore?: number;
+export type BoardRange = '14d' | '30d' | '360d' | 'all';
+
+export interface BoardDart {
+  label?: string;
+  points?: number;
+  isDouble?: boolean;
 }
 
-export function BoardTabScreen({ lastHit, remainingScore = 501 }: BoardTabScreenProps) {
+export interface BoardTurn {
+  timestamp: number;
+  playerIndex: number;
+  darts?: BoardDart[];
+}
+
+interface BoardTabScreenProps {
+  remainingScore?: number;
+  lastHit?: string;
+  history?: BoardTurn[];
+  playerNames?: string[];
+  playerCount?: number;
+}
+
+const BOARD_SECTORS = [
+  20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5,
+] as const;
+
+const PLAYER_COLORS = ['#38bdf8', '#f59e0b', '#a855f7', '#10b981'] as const;
+
+const RANGE_OPTIONS: { key: BoardRange; label: string; days: number | null }[] = [
+  { key: '14d', label: '14 nap', days: 14 },
+  { key: '30d', label: '30 nap', days: 30 },
+  { key: '360d', label: '360 nap', days: 360 },
+  { key: 'all', label: 'Összes', days: null },
+];
+
+function extractSector(dart: BoardDart): number | null {
+  const raw = (dart.label ?? '').trim().toUpperCase();
+  if (raw === 'BULL' || raw === 'DBULL' || raw === '25' || raw === '50') return 25;
+  const m = raw.match(/^[SDT]?(\d{1,2})$/);
+  if (m) {
+    const n = Number(m[1]);
+    if (n === 0) return 0;
+    if (n >= 1 && n <= 20) return n;
+    if (n === 25 || n === 50) return 25;
+  }
+  const pts = Number(dart.points ?? 0);
+  if (pts === 0) return 0;
+  if (pts === 25 || pts === 50) return 25;
+  if (pts % 3 === 0 && pts <= 60) return pts / 3;
+  if (pts % 2 === 0 && pts <= 40) return pts / 2;
+  if (pts >= 1 && pts <= 20) return pts;
+  return null;
+}
+
+export function BoardTabScreen({
+  lastHit,
+  remainingScore = 501,
+  history = [],
+  playerNames = [],
+  playerCount,
+}: BoardTabScreenProps) {
+  const [range, setRange] = useState<BoardRange>('all');
+  const [selectedPlayer, setSelectedPlayer] = useState<number | 'all'>('all');
+
+  const activePlayerCount = useMemo(() => {
+    if (typeof playerCount === 'number' && playerCount > 0) return Math.min(playerCount, 4);
+    const maxIdx = history.reduce((acc, t) => Math.max(acc, t.playerIndex ?? 0), -1);
+    return Math.max(playerNames.length, maxIdx + 1, 1);
+  }, [playerCount, playerNames.length, history]);
+
+  const players = useMemo(
+    () =>
+      Array.from({ length: activePlayerCount }, (_, i) => ({
+        index: i,
+        name: playerNames[i] || `Játékos ${i + 1}`,
+        color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+      })),
+    [activePlayerCount, playerNames],
+  );
+
+  const sectorStats = useMemo(() => {
+    const opt = RANGE_OPTIONS.find((r) => r.key === range);
+    const cutoff = opt?.days ? Date.now() - opt.days * 86400000 : null;
+
+    const bySector = new Map<number, { total: number; byPlayer: Record<number, number> }>();
+    for (const s of [0, ...BOARD_SECTORS, 25]) {
+      bySector.set(s, { total: 0, byPlayer: {} });
+    }
+
+    for (const turn of history) {
+      if (cutoff !== null && turn.timestamp < cutoff) continue;
+      const pIdx = turn.playerIndex ?? 0;
+      if (selectedPlayer !== 'all' && pIdx !== selectedPlayer) continue;
+
+      for (const dart of turn.darts ?? []) {
+        const sec = extractSector(dart);
+        if (sec === null) continue;
+        const entry = bySector.get(sec);
+        if (!entry) continue;
+        entry.total += 1;
+        entry.byPlayer[pIdx] = (entry.byPlayer[pIdx] ?? 0) + 1;
+      }
+    }
+    return bySector;
+  }, [history, range, selectedPlayer]);
+
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.heading}>Tábla nézet</Text>
-      <Text style={styles.sub}>Külön fül a vizuális szektor- és kiszálló-követéshez.</Text>
-      <DartboardVisual lastHit={lastHit} remainingScore={remainingScore} />
-      <View style={styles.noteBox}>
-        <Text style={styles.noteTitle}>Gyors infó</Text>
-        <Text style={styles.noteText}>
-          A fő fülön marad a pontszámolás és a hangjelzés; itt csak a tábla jelenik meg.
-        </Text>
+    <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
+      <Text style={styles.title}>Vizuális tábla — Szektoreloszlás</Text>
+      <Text style={styles.meta}>
+        Hátralévő: {remainingScore} • Utolsó dobás: {lastHit ?? '-'}
+      </Text>
+
+      <View style={styles.row}>
+        {RANGE_OPTIONS.map((opt) => (
+          <Pressable
+            key={opt.key}
+            style={[styles.pill, range === opt.key && styles.pillActive]}
+            onPress={() => setRange(opt.key)}
+          >
+            <Text style={[styles.pillText, range === opt.key && styles.pillTextActive]}>
+              {opt.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <View style={styles.row}>
+        <Pressable
+          style={[styles.pill, selectedPlayer === 'all' && styles.pillActive]}
+          onPress={() => setSelectedPlayer('all')}
+        >
+          <Text style={[styles.pillText, selectedPlayer === 'all' && styles.pillTextActive]}>
+            Mindenki
+          </Text>
+        </Pressable>
+        {players.map((p) => {
+          const active = selectedPlayer === p.index;
+          return (
+            <Pressable
+              key={p.index}
+              style={[
+                styles.pill,
+                { borderColor: p.color, borderWidth: 1 },
+                active && { backgroundColor: p.color },
+              ]}
+              onPress={() => setSelectedPlayer(p.index)}
+            >
+              <Text style={[styles.pillText, active && styles.pillTextDark]}>
+                {p.name}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {selectedPlayer === 'all' && (
+        <View style={styles.legend}>
+          {players.map((p) => (
+            <View key={p.index} style={styles.legendItem}>
+              <View style={[styles.dot, { backgroundColor: p.color }]} />
+              <Text style={styles.legendText}>{p.name}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      <View style={styles.grid}>
+        {([0, ...BOARD_SECTORS, 25] as const).map((sec) => {
+          const entry = sectorStats.get(sec) ?? { total: 0, byPlayer: {} };
+          const label = sec === 0 ? '0' : sec === 25 ? 'BULL' : String(sec);
+          const activePlayers = players.filter((p) => (entry.byPlayer[p.index] ?? 0) > 0);
+          const singleColor =
+            selectedPlayer !== 'all'
+              ? players.find((p) => p.index === selectedPlayer)?.color
+              : activePlayers.length === 1
+                ? activePlayers[0].color
+                : undefined;
+
+          return (
+            <View
+              key={sec}
+              style={[
+                styles.tile,
+                singleColor ? { borderColor: singleColor, borderWidth: 2 } : null,
+              ]}
+            >
+              <Text style={styles.tileLabel}>{label}</Text>
+              <Text style={styles.tileCount}>{entry.total}</Text>
+              <View style={styles.dotsRow}>
+                {activePlayers.map((p) => (
+                  <View
+                    key={p.index}
+                    style={[styles.miniDot, { backgroundColor: p.color }]}
+                  />
+                ))}
+              </View>
+            </View>
+          );
+        })}
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 14, gap: 12 },
-  heading: { color: '#f9fafb', fontSize: 18, fontWeight: '700' },
-  sub: { color: '#9ca3af', fontSize: 13 },
-  noteBox: {
-    backgroundColor: '#111827',
-    borderRadius: 10,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#1f2937',
-    gap: 4,
+  wrap: { flex: 1 },
+  content: { padding: 12, gap: 10 },
+  title: { color: '#f8fafc', fontSize: 16, fontWeight: '700' },
+  meta: { color: '#94a3b8', fontSize: 12 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  pill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#1e293b',
   },
-  noteTitle: { color: '#e5e7eb', fontWeight: '700', fontSize: 13 },
-  noteText: { color: '#9ca3af', fontSize: 12 },
+  pillActive: { backgroundColor: '#2563eb' },
+  pillText: { color: '#e2e8f0', fontSize: 12, fontWeight: '600' },
+  pillTextActive: { color: '#ffffff', fontWeight: '700' },
+  pillTextDark: { color: '#0b101b', fontWeight: '800' },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dot: { width: 10, height: 10, borderRadius: 999 },
+  legendText: { color: '#cbd5e1', fontSize: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tile: {
+    width: 72,
+    padding: 8,
+    borderRadius: 10,
+    backgroundColor: '#121a2b',
+    borderWidth: 1,
+    borderColor: '#24314d',
+    alignItems: 'center',
+    gap: 3,
+  },
+  tileLabel: { color: '#94a3b8', fontSize: 11, fontWeight: '700' },
+  tileCount: { color: '#f8fafc', fontSize: 16, fontWeight: '800' },
+  dotsRow: { flexDirection: 'row', gap: 3, minHeight: 8, alignItems: 'center' },
+  miniDot: { width: 7, height: 7, borderRadius: 999 },
 });

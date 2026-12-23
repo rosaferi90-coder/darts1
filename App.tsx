@@ -20,13 +20,14 @@ import { playDartsFeedback } from './src/utils/dartsSound';
 import { SoundTestBar } from './src/components/SoundTestBar';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { StatsScreen } from './src/screens/StatsScreen';
+import { Stats2Screen } from './src/screens/Stats2Screen';
 
 const STORAGE_KEY_V2 = 'darts1:snapshot:v2';
 const STORAGE_KEY_V1 = 'darts1:snapshot:v1';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type ScreenMode = 'setup' | 'game';
-type GameTab = 'score' | 'stats' | 'log' | 'milestones' | 'league' | 'board';
+type GameTab = 'score' | 'stats' | 'log' | 'milestones' | 'league' | 'board' | 'stats2';
 type RangeFilter = '14d' | '30d' | '360d' | 'all';
 type GameMode = 301 | 501 | 701;
 type CheckoutMode = 'Double' | 'Straight';
@@ -1435,6 +1436,7 @@ export default function App() {
             {(
               [
                 ['stats', 'Statisztika'],
+                ['stats2', 'Statisztika 2'],
                 ['log', 'Meccsnapló'],
                 ['milestones', 'Mérföldkövek'],
                 ['board', 'Tábla'],
@@ -1636,6 +1638,9 @@ export default function App() {
           </View>
         )}
 
+        {activeTab === 'stats2' && (
+          <Stats2Screen history={state.history} playerNames={state.playerNames} />
+        )}
         {activeTab === 'log' && (
           <View style={styles.card}>
             <Text style={styles.cardLabel}>Meccsnapló és előzmények</Text>
@@ -1779,7 +1784,13 @@ export default function App() {
           </View>
         )}
         {activeTab === 'board' && (
-          <BoardTabScreen remainingScore={state.scores[state.activePlayer]} lastHit={state.currentDarts[state.currentDarts.length - 1]?.label} />
+          <BoardTabScreen
+            remainingScore={state.scores[state.activePlayer]}
+            lastHit={state.currentDarts[state.currentDarts.length - 1]?.label}
+            history={state.history}
+            playerNames={state.playerNames}
+            playerCount={state.playerCount}
+          />
         )}
         </ErrorBoundary>
       </ScrollView>
