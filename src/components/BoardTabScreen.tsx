@@ -64,6 +64,7 @@ export function BoardTabScreen({
 }: BoardTabScreenProps) {
   const [range, setRange] = useState<BoardRange>('all');
   const [selectedPlayer, setSelectedPlayer] = useState<number | 'all'>('all');
+  const [selectedSector, setSelectedSector] = useState<number | null>(null);
 
   const activePlayerCount = useMemo(() => {
     if (typeof playerCount === 'number' && playerCount > 0) return Math.min(playerCount, 4);
@@ -168,6 +169,14 @@ export function BoardTabScreen({
         </View>
       )}
 
+      <DartboardVisual
+        sectorStats={sectorStats}
+        players={players}
+        selectedPlayer={selectedPlayer}
+        selectedSector={selectedSector}
+        onSelectSector={setSelectedSector}
+      />
+
       <View style={styles.grid}>
         {([0, ...BOARD_SECTORS, 25] as const).map((sec) => {
           const entry = sectorStats.get(sec) ?? { total: 0, byPlayer: {} };
@@ -205,6 +214,104 @@ export function BoardTabScreen({
     </ScrollView>
   );
 }
+
+
+function DartboardVisual({
+  sectorStats,
+  players,
+  selectedPlayer,
+  selectedSector,
+  onSelectSector,
+}: {
+  sectorStats: Map<number, { total: number; byPlayer: Record<number, number> }>;
+  players: { index: number; name: string; color: string }[];
+  selectedPlayer: number | 'all';
+  selectedSector: number | null;
+  onSelectSector: (sec: number | null) => void;
+}) {
+  const sectors = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+  const size = 280;
+  const cx = size / 2;
+  const cy = size / 2;
+
+  const polar = (r: number, deg: number) => {
+    const rad = ((deg - 90) * Math.PI) / 180;
+    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+  };
+
+  const wedgePath = (rIn: number, rOut: number, startDeg: number, endDeg: number) => {
+    const p1 = polar(rOut, startDeg);
+    const p2 = polar(rOut, endDeg);
+    const p3 = polar(rIn, endDeg);
+    const p4 = polar(rIn, startDeg);
+    return `M ${p1.x} ${p1.y} A ${rOut} ${rOut} 0 0 1 ${p2.x} ${p2.y} L ${p3.x} ${p3.y} A ${rIn} ${rIn} 0 0 0 ${p4.x} ${p4.y} Z`;
+  };
+
+  const getSectorFill = (sec: number, altDark: boolean) => {
+    const entry = sectorStats.get(sec);
+    if (!entry || entry.total === 0) return altDark ? '#111827' : '#1f2937';
+    const active = players.filter((p) => (entry.byPlayer[p.index] ?? 0) > 0);
+    if (selectedPlayer !== 'all') {
+      const p = players.find((pl) => pl.index === selectedPlayer);
+      return p ? p.color : '#2563eb';
+    }
+    if (active.length === 1) return active[0].color;
+    return '#e2e8f0';
+  };
+
+  return (
+    <View style={svgStyles.wrap}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <circle cx={cx} cy={cy} r={134} fill="#090d16" stroke="#334155" strokeWidth={2} />
+        {sectors.map((sec, idx) => {
+          const start = idx * 18 - 9;
+          const end = start + 18;
+          const isAlt = idx % 2 === 1;
+          const fill = getSectorFill(sec, isAlt);
+          const isSelected = selectedSector === sec;
+          const labelPos = polar(122, idx * 18);
+          return (
+            <g key={sec} onClick={() => onSelectSector(isSelected ? null : sec)} style={{ cursor: 'pointer' }}>
+              <path d={wedgePath(18, 110, start, end)} fill={fill} fillOpacity={0.82} stroke="#0b101b" strokeWidth={1.2} />
+              <path
+                d={wedgePath(96, 110, start, end)}
+                fill={isSelected ? '#f8fafc' : fill}
+                fillOpacity={isSelected ? 0.95 : 0.65}
+                stroke="#0b101b"
+                strokeWidth={1}
+              />
+              <path d={wedgePath(58, 68, start, end)} fill={fill} fillOpacity={0.95} stroke="#0b101b" strokeWidth={1} />
+              <text
+                x={labelPos.x}
+                y={labelPos.y}
+                fill="#f8fafc"
+                fontSize="11"
+                fontWeight="700"
+                textAnchor="middle"
+                dominantBaseline="central"
+              >
+                {sec}
+              </text>
+            </g>
+          );
+        })}
+        <circle cx={cx} cy={cy} r={18} fill="#15803d" stroke="#0b101b" strokeWidth={1.5} onClick={() => onSelectSector(25)} />
+        <circle cx={cx} cy={cy} r={8.5} fill="#dc2626" stroke="#0b101b" strokeWidth={1.2} onClick={() => onSelectSector(25)} />
+      </svg>
+      {selectedSector !== null && (
+        <Pressable onPress={() => onSelectSector(null)} style={svgStyles.clearBtn}>
+          <Text style={svgStyles.clearText}>Kijelölés törlése ({selectedSector === 25 ? 'BULL' : selectedSector})</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+const svgStyles = StyleSheet.create({
+  wrap: { alignItems: 'center', justifyContent: 'center', paddingVertical: 6, gap: 6 },
+  clearBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: '#1e293b' },
+  clearText: { color: '#e2e8f0', fontSize: 12, fontWeight: '600' },
+});
 
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
