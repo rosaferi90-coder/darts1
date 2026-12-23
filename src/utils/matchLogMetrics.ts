@@ -168,6 +168,13 @@ export function computePerPlayerMatchStats(params: {
     winnerIndex?: number;
     humanIndex?: number;
     result?: 'W' | 'L';
+    playerStats?: {
+      playerIndex: number;
+      playerName: string;
+      dartsThrown: number;
+      checkoutDarts: number;
+      checkoutsHit: number;
+    }[];
   }[];
   turns: LogTurnLike[];
 }): PlayerMatchSummaryRow[] {
@@ -206,6 +213,29 @@ export function computePerPlayerMatchStats(params: {
       playerTurns.length > 0 ? [{ turns: playerTurns }] : [],
     );
 
+    let savedDarts = 0;
+    let savedCheckoutDarts = 0;
+    let savedCheckoutsHit = 0;
+    for (const rec of matchRecords) {
+      const st = rec.playerStats?.find((item) => item.playerIndex === idx || item.playerName === name);
+      if (st) {
+        savedDarts += st.dartsThrown;
+        savedCheckoutDarts += st.checkoutDarts;
+        savedCheckoutsHit += st.checkoutsHit;
+      }
+    }
+
+    const useSavedStats = playerTurns.length === 0 && savedDarts > 0;
+    const finalDarts = useSavedStats ? savedDarts : turnSummary.totalDarts;
+    const finalCheckoutDarts = useSavedStats ? savedCheckoutDarts : turnSummary.totalCheckoutDarts;
+    const finalCheckoutsHit = useSavedStats
+      ? savedCheckoutsHit
+      : playerTurns.filter((t) => t.wonLeg || t.wonSet).length;
+    const finalCheckoutRate =
+      finalCheckoutDarts > 0
+        ? Number(((finalCheckoutsHit / finalCheckoutDarts) * 100).toFixed(1))
+        : turnSummary.checkoutEfficiencyPct;
+
     const winRatePct = played > 0 ? Number(((wins / played) * 100).toFixed(1)) : 0;
 
     return {
@@ -215,10 +245,10 @@ export function computePerPlayerMatchStats(params: {
       wins,
       losses,
       winRatePct,
-      dartsThrown: turnSummary.totalDarts,
-      checkoutDarts: turnSummary.totalCheckoutDarts,
-      checkoutsHit: playerTurns.filter((t) => t.wonLeg || t.wonSet).length,
-      checkoutRatePct: turnSummary.checkoutEfficiencyPct,
+      dartsThrown: finalDarts,
+      checkoutDarts: finalCheckoutDarts,
+      checkoutsHit: finalCheckoutsHit,
+      checkoutRatePct: finalCheckoutRate,
     };
   });
 }

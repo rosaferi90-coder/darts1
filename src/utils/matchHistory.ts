@@ -1,4 +1,12 @@
-﻿export interface MatchRecord {
+﻿export interface MatchPlayerStatRecord {
+  playerIndex: number;
+  playerName: string;
+  dartsThrown: number;
+  checkoutDarts: number;
+  checkoutsHit: number;
+}
+
+export interface MatchRecord {
   id: string;
   endedAt: string;
   gameMode: 301 | 501 | 701;
@@ -6,6 +14,7 @@
   winnerIndex: number;
   humanIndex: number;
   result: 'W' | 'L';
+  playerStats?: MatchPlayerStatRecord[];
 }
 
 export function summarizeMatches(records: MatchRecord[]) {

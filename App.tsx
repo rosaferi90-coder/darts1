@@ -535,6 +535,20 @@ export default function App() {
     }) => {
       const humanIndex = params.humanIndex ?? 0;
       const suffix = Math.random().toString(36).slice(2, 7);
+      const playerStats = params.players.map((playerName, idx) => {
+        const pTurns = state.history.filter((t) => (t.playerIndex ?? 0) === idx);
+        const pSummary = computeOverallLogSummary(
+          pTurns.length > 0 ? [{ turns: pTurns as LogTurnLike[] }] : [],
+        );
+        return {
+          playerIndex: idx,
+          playerName,
+          dartsThrown: pSummary.totalDarts,
+          checkoutDarts: pSummary.totalCheckoutDarts,
+          checkoutsHit: pTurns.filter((t) => t.wonLeg || t.wonSet).length,
+        };
+      });
+
       const entry: MatchRecord = {
         id: String(Date.now()) + '-' + suffix,
         endedAt: new Date().toISOString(),
@@ -543,6 +557,7 @@ export default function App() {
         winnerIndex: params.winnerIndex,
         humanIndex,
         result: params.winnerIndex === humanIndex ? 'W' : 'L',
+        playerStats,
       };
       setMatchRecords((prev) => {
         const next = [entry, ...prev].slice(0, 200);
@@ -550,7 +565,7 @@ export default function App() {
         return next;
       });
     },
-    []
+    [state.history]
   );
 
   const lastRecordedMatchRef = useRef<string | null>(null);

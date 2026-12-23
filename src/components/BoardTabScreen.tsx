@@ -1,4 +1,4 @@
-﻿import React, { useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 export type BoardRange = '14d' | '30d' | '360d' | 'all';
@@ -66,6 +66,7 @@ export function BoardTabScreen({
   const [selectedPlayer, setSelectedPlayer] = useState<number | 'all'>('all');
   const [selectedSector, setSelectedSector] = useState<number | null>(null);
   const [zoomScale, setZoomScale] = useState<number>(1);
+  const boardScrollRef = useRef<ScrollView | null>(null);
 
   const activePlayerCount = useMemo(() => {
     if (typeof playerCount === 'number' && playerCount > 0) return Math.min(playerCount, 4);
