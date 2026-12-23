@@ -513,6 +513,13 @@ export default function App() {
   );
   const [activeTab, setActiveTab] = useState<GameTab>('score');
   const [matchRecords, setMatchRecords] = useState<MatchRecord[]>([]);
+  const [pendingSaveMatch, setPendingSaveMatch] = useState<any>(null);
+  const confirmSavePendingMatch = () => {
+    if (!pendingSaveMatch) return;
+    setMatchRecords((prev: any[]) => [pendingSaveMatch, ...prev]);
+    setPendingSaveMatch(null);
+  };
+  const discardPendingMatch = () => setPendingSaveMatch(null);
   const matchSummary = useMemo(() => summarizeMatches(matchRecords), [matchRecords]);
 
   useEffect(() => {
@@ -1848,6 +1855,24 @@ export default function App() {
                             !isWinForView && styles.playerTelemetryRowLoss,
                           ]}
                         >
+      {/* pendingSaveMatchModal */}
+      {pendingSaveMatch ? (
+        <View style={[styles.card, styles.telemetryCard, { margin: 12 }]}>
+          <Text style={styles.cardLabel}>Meccs vége — mented a naplóba?</Text>
+          <Text style={styles.logMain}>
+            {String(pendingSaveMatch.result ?? '')} • {String(pendingSaveMatch.gameMode ?? '')}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            <Pressable onPress={confirmSavePendingMatch} style={styles.kpiChip}>
+              <Text style={styles.numText}>Mentés</Text>
+            </Pressable>
+            <Pressable onPress={discardPendingMatch} style={styles.kpiChip}>
+              <Text style={styles.numText}>Elvetés</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
                           <Text style={[styles.logMain, styles.tabularText]}>
                             {isWinForView ? 'GY' : 'V'} • {rec.gameMode} •{' '}
                             {rec.players.join(' vs ') || 'Meccs'} (Győztes:{' '}
