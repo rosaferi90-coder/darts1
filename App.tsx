@@ -982,6 +982,23 @@ export default function App() {
     });
   };
 
+
+  const handleRandomizeStarter = () => {
+    setMultiplier('S');
+    setState((prev) => {
+      const count = Math.max(1, prev.playerCount);
+      const nextStarter = pickRandomStarter(count);
+      setStarterNotice(`Sorsolás: ${prev.playerNames[nextStarter]} kezdi a játékot.`);
+      return {
+        ...prev,
+        starterIndex: nextStarter,
+        activePlayer: nextStarter,
+        currentDarts: [],
+        turnStartScore: prev.scores[nextStarter],
+      };
+    });
+  };
+
   const handleBackToSetup = () => {
     setMultiplier('S');
     setState((prev) => ({
