@@ -65,6 +65,7 @@ export function BoardTabScreen({
   const [range, setRange] = useState<BoardRange>('all');
   const [selectedPlayer, setSelectedPlayer] = useState<number | 'all'>('all');
   const [selectedSector, setSelectedSector] = useState<number | null>(null);
+  const [zoomScale, setZoomScale] = useState<number>(1);
 
   const activePlayerCount = useMemo(() => {
     if (typeof playerCount === 'number' && playerCount > 0) return Math.min(playerCount, 4);
@@ -169,13 +170,48 @@ export function BoardTabScreen({
         </View>
       )}
 
-      <DartboardVisual
-        sectorStats={sectorStats}
-        players={players}
-        selectedPlayer={selectedPlayer}
-        selectedSector={selectedSector}
-        onSelectSector={setSelectedSector}
-      />
+      <View style={svgStyles.zoomBar}>
+        <Pressable
+          style={svgStyles.zoomBtn}
+          onPress={() => setZoomScale((z) => Math.max(1, Number((z - 0.25).toFixed(2))))}
+        >
+          <Text style={svgStyles.zoomText}>-</Text>
+        </Pressable>
+        {[1, 1.35, 1.75, 2.2].map((preset) => (
+          <Pressable
+            key={preset}
+            style={[svgStyles.zoomBtn, Math.abs(zoomScale - preset) < 0.05 && svgStyles.zoomBtnActive]}
+            onPress={() => setZoomScale(preset)}
+          >
+            <Text style={[svgStyles.zoomText, Math.abs(zoomScale - preset) < 0.05 && svgStyles.zoomTextActive]}>
+              {Math.round(preset * 100)}%
+            </Text>
+          </Pressable>
+        ))}
+        <Pressable
+          style={svgStyles.zoomBtn}
+          onPress={() => setZoomScale((z) => Math.min(2.6, Number((z + 0.25).toFixed(2))))}
+        >
+          <Text style={svgStyles.zoomText}>+</Text>
+        </Pressable>
+      </View>
+      <ScrollView
+        horizontal
+        contentContainerStyle={svgStyles.scrollCenter}
+        showsHorizontalScrollIndicator
+      >
+        <View style={{ width: 280 * zoomScale, height: 280 * zoomScale, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ transform: [{ scale: zoomScale }] }}>
+            <DartboardVisual
+              sectorStats={sectorStats}
+              players={players}
+              selectedPlayer={selectedPlayer}
+              selectedSector={selectedSector}
+              onSelectSector={setSelectedSector}
+            />
+          </View>
+        </View>
+      </ScrollView>
 
       <View style={styles.grid}>
         {([0, ...BOARD_SECTORS, 25] as const).map((sec) => {
@@ -308,6 +344,12 @@ function DartboardVisual({
 }
 
 const svgStyles = StyleSheet.create({
+  zoomBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4 },
+  zoomBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: '#1e293b', borderWidth: 1, borderColor: '#334155' },
+  zoomBtnActive: { backgroundColor: '#2563eb', borderColor: '#60a5fa' },
+  zoomText: { color: '#cbd5e1', fontSize: 12, fontWeight: '700' },
+  zoomTextActive: { color: '#ffffff' },
+  scrollCenter: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 8 },
   wrap: { alignItems: 'center', justifyContent: 'center', paddingVertical: 6, gap: 6 },
   clearBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: '#1e293b' },
   clearText: { color: '#e2e8f0', fontSize: 12, fontWeight: '600' },
