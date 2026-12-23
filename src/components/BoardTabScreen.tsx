@@ -280,28 +280,35 @@ function DartboardVisual({
     const p2 = polar(rOut, endDeg);
     const p3 = polar(rIn, endDeg);
     const p4 = polar(rIn, startDeg);
-    return `M ${p1.x} ${p1.y} A ${rOut} ${rOut} 0 0 1 ${p2.x} ${p2.y} L ${p3.x} ${p3.y} A ${rIn} ${rIn} 0 0 0 ${p4.x} ${p4.y} Z`;
+    const span = Math.abs(endDeg - startDeg);
+    const largeArc = span > 180 ? 1 : 0;
+    return `M ${p1.x} ${p1.y} A ${rOut} ${rOut} 0 ${largeArc} 1 ${p2.x} ${p2.y} L ${p3.x} ${p3.y} A ${rIn} ${rIn} 0 ${largeArc} 0 ${p4.x} ${p4.y} Z`;
   };
 
-  const getPlayerMarkerColor = (sec: number) => {
+  const getPlayerSegments = (sec: number) => {
     const entry = sectorStats.get(sec);
-    if (!entry || entry.total === 0) return null;
+    if (!entry || entry.total === 0) return [] as { color: string; ratio: number }[];
     if (selectedPlayer !== 'all') {
-      return players.find((pl) => pl.index === selectedPlayer)?.color ?? '#2563eb';
+      const count = entry.byPlayer[selectedPlayer] ?? 0;
+      if (count <= 0) return [];
+      const color = players.find((pl) => pl.index === selectedPlayer)?.color ?? '#38bdf8';
+      return [{ color, ratio: 1 }];
     }
-    const active = players.filter((pl) => (entry.byPlayer[pl.index] ?? 0) > 0);
-    if (active.length === 1) return active[0].color;
-    if (active.length > 1) return '#f8fafc';
-    return null;
+    const active = players
+      .map((pl) => ({ color: pl.color, count: entry.byPlayer[pl.index] ?? 0 }))
+      .filter((x) => x.count > 0);
+    const sum = active.reduce((acc, x) => acc + x.count, 0);
+    if (sum <= 0) return [];
+    return active.map((x) => ({ color: x.color, ratio: x.count / sum }));
   };
 
-  const bullMarker = getPlayerMarkerColor(25);
+  const bullSegments = getPlayerSegments(25);
 
   return (
     <View style={svgStyles.wrap}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <circle cx={cx} cy={cy} r={154} fill="#090d16" stroke="#475569" strokeWidth={2} />
-        <circle cx={cx} cy={cy} r={126} fill="#050811" stroke="#334155" strokeWidth={1.2} />
+        <circle cx={cx} cy={cy} r={155} fill="#050811" stroke="#334155" strokeWidth={2} />
+        <circle cx={cx} cy={cy} r={128} fill="#070c17" stroke="#475569" strokeWidth={1.2} />
         {sectors.map((sec, idx) => {
           const start = idx * 18 - 9;
           const end = start + 18;
@@ -309,8 +316,12 @@ function DartboardVisual({
           const singleFill = isEven ? '#0f172a' : '#f8fafc';
           const ringFill = isEven ? '#dc2626' : '#16a34a';
           const isSelected = selectedSector === sec;
-          const markerColor = getPlayerMarkerColor(sec);
-          const labelPos = polar(140, idx * 18);
+          const segments = getPlayerSegments(sec);
+          const primaryMarker = segments.length === 1 ? segments[0].color : segments.length > 1 ? '#facc15' : null;
+          const labelPos = polar(141, idx * 18);
+
+          let cursorDeg = start + 0.8;
+          const usableSpan = 16.4;
 
           return (
             <g
@@ -336,15 +347,22 @@ function DartboardVisual({
                 stroke="#cbd5e1"
                 strokeWidth={0.9}
               />
-              {markerColor && (
-                <path
-                  d={wedgePath(123, 127, start + 1, end - 1)}
-                  fill={markerColor}
-                />
-              )}
+              {segments.map((seg, sIdx) => {
+                const segSpan = Math.max(2.2, usableSpan * seg.ratio);
+                const segStart = cursorDeg;
+                const segEnd = Math.min(end - 0.6, segStart + segSpan);
+                cursorDeg = segEnd + 0.3;
+                return (
+                  <path
+                    key={`${sec}-${sIdx}`}
+                    d={wedgePath(123, 128, segStart, segEnd)}
+                    fill={seg.color}
+                  />
+                );
+              })}
               {isSelected && (
                 <path
-                  d={wedgePath(20, 127, start, end)}
+                  d={wedgePath(20, 128, start, end)}
                   fill="none"
                   stroke="#facc15"
                   strokeWidth={2.5}
@@ -353,9 +371,9 @@ function DartboardVisual({
               <text
                 x={labelPos.x}
                 y={labelPos.y}
-                fill={isSelected ? '#facc15' : markerColor ?? '#f8fafc'}
-                stroke="#090d16"
-                strokeWidth={0.6}
+                fill={isSelected ? '#facc15' : primaryMarker ?? '#f8fafc'}
+                stroke="#050811"
+                strokeWidth={0.7}
                 paintOrder="stroke"
                 fontSize="12"
                 fontWeight="800"
@@ -367,13 +385,26 @@ function DartboardVisual({
             </g>
           );
         })}
+        {bullSegments.map((seg, bIdx) => {
+          const span = 360 * seg.ratio;
+          const startDeg = bIdx * 360 * (bullSegments[bIdx - 1]?.ratio ?? 0);
+          return (
+            <path
+              key={`bull-${bIdx}`}
+              d={wedgePath(18.5, 22, startDeg, startDeg + Math.max(12, span))}
+              fill="none"
+              stroke={seg.color}
+              strokeWidth={2.6}
+            />
+          );
+        })}
         <circle
           cx={cx}
           cy={cy}
           r={20}
           fill="#16a34a"
-          stroke={bullMarker ?? '#cbd5e1'}
-          strokeWidth={bullMarker ? 2.5 : 1.5}
+          stroke={bullSegments[0]?.color ?? '#cbd5e1'}
+          strokeWidth={bullSegments.length > 0 ? 2.2 : 1.5}
           onClick={() => onSelectSector(selectedSector === 25 ? null : 25)}
         />
         <circle

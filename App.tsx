@@ -1720,8 +1720,8 @@ export default function App() {
                   : '0.0%';
 
               return (
-                <View style={styles.card}>
-                  <Text style={styles.cardLabel}>Részletes bontás (szűrt időszak)</Text>
+                <View style={[styles.card, styles.telemetryCard]}>
+                  <Text style={styles.cardLabel}>Broadcast összegző (szűrt időszak)</Text>
                   <Text style={styles.subtitle}>
                     Lejátszott meccsek: {totalRecordedMatches} • Mérleg: {matchSummary.wins} nyertes / {matchSummary.losses} vesztes ({winPct}%)
                   </Text>
@@ -1735,6 +1735,8 @@ export default function App() {
                         key={row.playerIndex}
                         style={[
                           styles.logRow,
+                          styles.playerTelemetryRow,
+                          row.losses > row.wins && styles.playerTelemetryRowLoss,
                           logPlayer === row.playerIndex && styles.scoreCardActive,
                         ]}
                         onPress={() =>
@@ -1869,6 +1871,61 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  telemetryCard: {
+    backgroundColor: '#0b1220',
+    borderColor: 'rgba(148, 163, 184, 0.22)',
+  },
+  kpiStrip: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 6,
+    marginBottom: 8,
+  },
+  kpiChip: {
+    backgroundColor: '#0f172a',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.22)',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    minWidth: 110,
+  },
+  kpiLabel: {
+    color: '#94a3b8',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  kpiValue: {
+    color: '#f8fafc',
+    fontSize: 14,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  playerTelemetryRow: {
+    borderLeftWidth: 4,
+    borderLeftColor: '#38bdf8',
+    paddingLeft: 10,
+  },
+  playerTelemetryRowLoss: {
+    borderLeftColor: '#f43f5e',
+  },
+  winBarTrack: {
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: '#1e293b',
+    overflow: 'hidden',
+    marginTop: 6,
+  },
+  winBarFill: {
+    height: '100%',
+    backgroundColor: '#22c55e',
+    borderRadius: 999,
+  },
+  tabularText: {
+    fontVariant: ['tabular-nums'],
+  },
+
   tabBar: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 6, backgroundColor: '#0b0f17' },
   tabBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center', backgroundColor: '#1f2937' },
   tabBtnActive: { backgroundColor: '#2563eb' },
