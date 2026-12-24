@@ -25,13 +25,14 @@ import { SoundTestBar } from './src/components/SoundTestBar';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { Stats2Screen } from './src/screens/Stats2Screen';
+import { Stats3Screen } from './src/screens/Stats3Screen';
 
 const STORAGE_KEY_V2 = 'darts1:snapshot:v2';
 const STORAGE_KEY_V1 = 'darts1:snapshot:v1';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type ScreenMode = 'setup' | 'game';
-type GameTab = 'score' | 'stats' | 'log' | 'milestones' | 'league' | 'board' | 'compare' | 'stats2';
+type GameTab = 'score' | 'stats' | 'log' | 'milestones' | 'league' | 'board' | 'compare' | 'stats2' | 'stats3';
 type RangeFilter = '14d' | '30d' | '360d' | 'all';
 type GameMode = 301 | 501 | 701;
 type CheckoutMode = 'Double' | 'Straight';
@@ -531,6 +532,7 @@ export default function App() {
     )
   );
   const [activeTab, setActiveTab] = useState<GameTab>('score');
+  const [voiceCalloutEnabled, setVoiceCalloutEnabled] = useState<boolean>(true);
   const [matchRecords, setMatchRecords] = useState<MatchRecord[]>([]);
   const [pendingSaveMatch, setPendingSaveMatch] = useState<any>(null);
   const confirmSavePendingMatch = () => {
@@ -1021,6 +1023,53 @@ export default function App() {
       return { ...prev, playerNames: nextNames };
     });
   };
+  const lastSpokenTurnRef = React.useRef<string>('');
+  const speakTurnTotal = React.useCallback((points: number, opts?: { bust?: boolean; legWon?: boolean }) => {
+    if (!voiceCalloutEnabled) return;
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const text = String(opts?.bust ? 0 : points);
+try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(String(opts?.bust ? 0 : points));
+      utter.lang = 'hu-HU';
+      utter.rate = 1.05;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // ignore speech errors on unsupported browsers
+    }
+    }, [voiceCalloutEnabled]);
+
+
+  const handleThrowZero = () => {
+    console.log('[ZERO_DEBUG] click', { turnLocked });
+    if (turnLocked) return;
+    const dart: DartThrow = { label: '0', points: 0, isDouble: false };
+    setState((prev) => {
+      const locked =
+        prev.matchWinner !== null ||
+        prev.turnBust ||
+        prev.turnWonLeg ||
+        prev.currentDarts.length >= 3;
+      if (locked) {
+        console.log('[ZERO_DEBUG] locked in setState', { matchWinner: prev.matchWinner, turnBust: prev.turnBust, turnWonLeg: prev.turnWonLeg, darts: prev.currentDarts.length });
+        return prev;
+      }
+      const p = prev.activePlayer;
+      const nextDarts = [...prev.currentDarts, dart];
+      const totalInTurn = sumDarts(nextDarts);
+      const remaining = prev.turnStartScore - totalInTurn;
+      const isBust = remaining < 0 || (prev.checkoutMode === 'Double' && remaining === 1);
+      if (isBust) {
+        const nextScores: [number, number, number, number] = [...prev.scores] as [number, number, number, number];
+        nextScores[p] = prev.turnStartScore;
+        return { ...prev, scores: nextScores, currentDarts: nextDarts, turnBust: true };
+      }
+      const nextScores: [number, number, number, number] = [...prev.scores] as [number, number, number, number];
+      nextScores[p] = remaining;
+      return { ...prev, scores: nextScores, currentDarts: nextDarts };
+    });
+  };
+
 
   const handleThrowNumber = (base: number) => {
     if (turnLocked) return;
@@ -1142,6 +1191,9 @@ export default function App() {
   };
 
   const handleEndTurn = () => {
+    /* VOICE_END_TURN */
+    const total = state.turnBust ? 0 : sumDarts(state.currentDarts.slice(0, 3));
+    speakTurnTotal(total, { bust: state.turnBust, legWon: state.turnWonLeg });
     setState((prev) => {
       if (prev.matchWinner !== null) return prev;
       const p = prev.activePlayer;
@@ -1497,6 +1549,7 @@ export default function App() {
               [
                 ['stats', 'Statisztika'],
                 ['stats2', 'Statisztika 2'],
+                ['stats3', 'Statisztika 3'],
                 ['log', 'Meccsnapló'],
                 ['milestones', 'Mérföldkövek'],
                 ['board', 'Tábla'],
@@ -1525,6 +1578,14 @@ export default function App() {
         {activeTab === 'score' && (
           <>
             <SoundTestBar />
+              <Pressable
+                style={[styles.chip, voiceCalloutEnabled && styles.chipActive]}
+                onPress={() => setVoiceCalloutEnabled((v) => !v)}
+              >
+                <Text style={[styles.chipText, voiceCalloutEnabled && styles.chipTextActive]}>
+                  {voiceCalloutEnabled ? 'Bemondás: BE' : 'Bemondás: KI'}
+                </Text>
+              </Pressable>
             <View style={styles.wrapRow}>
               {activePlayerIndices.map((idx) => {
                 const isActive = state.activePlayer === idx && state.matchWinner === null;
@@ -1632,7 +1693,7 @@ export default function App() {
             </View>
 
             <View style={styles.row}>
-              {(['S', 'D', 'T', 'MISS'] as Multiplier[]).map((m) => (
+              {(['D', 'T'] as Multiplier[]).map((m) => (
                 <Pressable
                   key={m}
                   style={[
@@ -1665,11 +1726,26 @@ export default function App() {
               >
                 <Text style={styles.numText}>25 / BULL</Text>
               </Pressable>
+              <Pressable
+                style={[styles.numBtn, styles.missBtn, turnLocked && styles.disabledBtn]}
+                onPress={handleThrowZero}
+                disabled={turnLocked}
+              >
+                <Text style={styles.numText}>0</Text>
+              </Pressable>
             </View>
           </>
         )}
 
-        {activeTab === 'stats' && (
+                {activeTab === 'stats3' && (
+          <View style={styles.card}>
+            <Stats3Screen
+              records={Array.isArray((state as any).matchRecords) ? (state as any).matchRecords : []}
+              defaultPlayer={state.playerNames?.[state.activePlayer]}
+            />
+          </View>
+        )}
+{activeTab === 'stats' && (
           <View style={styles.card}>
             <Text style={styles.cardLabel}>Statisztika időszűrő</Text>
             <RangeSelector value={statsRange} onChange={setStatsRange} />
@@ -2049,6 +2125,23 @@ export default function App() {
       </ScrollView>
     </SafeAreaView>
   );
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }
 
 const styles = StyleSheet.create({
@@ -2288,19 +2381,3 @@ const styles = StyleSheet.create({
   bullBtn: { width: '48%' },
   numText: { color: '#f3f6fc', fontSize: 15, fontWeight: '700' },
 });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
