@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BoardTabScreen } from './src/components/BoardTabScreen';
+import { CompareTabScreen } from './src/components/CompareTabScreen';
 import type { BoardMarker } from './src/components/DartMarkersLayer';
 import { MatchRecord, summarizeMatches } from './src/utils/matchHistory';
 import { computeOverallLogSummary, computePerPlayerMatchStats, LogTurnLike } from './src/utils/matchLogMetrics';
@@ -30,7 +31,7 @@ const STORAGE_KEY_V1 = 'darts1:snapshot:v1';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type ScreenMode = 'setup' | 'game';
-type GameTab = 'score' | 'stats' | 'log' | 'milestones' | 'league' | 'board' | 'stats2';
+type GameTab = 'score' | 'stats' | 'log' | 'milestones' | 'league' | 'board' | 'compare' | 'stats2';
 type RangeFilter = '14d' | '30d' | '360d' | 'all';
 type GameMode = 301 | 501 | 701;
 type CheckoutMode = 'Double' | 'Straight';
@@ -2032,6 +2033,13 @@ export default function App() {
             markers={state.currentDarts.map((d, i) => ({ id: `${i}-${d.label}`, label: d.label, isBust: state.turnBust }))}
             remainingScore={state.scores[state.activePlayer]}
             lastHit={state.currentDarts[state.currentDarts.length - 1]?.label}
+            history={state.history}
+            playerNames={state.playerNames}
+            playerCount={state.playerCount}
+          />
+        )}
+        {activeTab === 'compare' && (
+          <CompareTabScreen
             history={state.history}
             playerNames={state.playerNames}
             playerCount={state.playerCount}
