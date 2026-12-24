@@ -1030,7 +1030,7 @@ export default function App() {
     const isDouble = multiplier === 'D';
     const label =
       multiplier === 'MISS'
-        ? 'MISS'
+        ? '0'
         : base === 25 && multiplier === 'D'
           ? 'BULL'
           : `${multiplier}${base}`;
@@ -1642,7 +1642,7 @@ export default function App() {
                   ]}
                   onPress={() => setMultiplier(m)}
                 >
-                  <Text style={styles.multText}>{m}</Text>
+                  <Text style={styles.multText}>{m === 'MISS' ? '0' : m}</Text>
                 </Pressable>
               ))}
             </View>
