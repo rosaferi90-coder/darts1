@@ -1,5 +1,6 @@
 import { getCheckoutSuggestion } from '../utils/checkoutGuide';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
+import { DartMarkersLayer, type BoardMarker } from './DartMarkersLayer';
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {Pressable, ScrollView, StyleSheet, Text, View, Platform} from 'react-native';
 
@@ -23,6 +24,7 @@ interface BoardTabScreenProps {
   history?: BoardTurn[];
   playerNames?: string[];
   playerCount?: number;
+  markers?: BoardMarker[];
 }
 
 const BOARD_SECTORS = [
@@ -57,12 +59,12 @@ function extractSector(dart: BoardDart): number | null {
   return null;
 }
 
-export function BoardTabScreen({
-  lastHit,
+export function BoardTabScreen({ lastHit,
   remainingScore = 501,
   history = [],
   playerNames = [],
   playerCount,
+  markers = [],
 }: BoardTabScreenProps) {
   const [range, setRange] = useState<BoardRange>('all');
   const [selectedPlayer, setSelectedPlayer] = useState<number | 'all'>('all');
@@ -205,7 +207,7 @@ export function BoardTabScreen({
       >
         <View style={{ width: 320 * zoomScale, height: 320 * zoomScale, alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ transform: [{ scale: zoomScale }] }}>
-            <DartboardVisual
+            <DartboardVisual markers={markers}
               sectorStats={sectorStats}
               players={players}
               selectedPlayer={selectedPlayer}
@@ -261,12 +263,14 @@ function DartboardVisual({
   selectedPlayer,
   selectedSector,
   onSelectSector,
+  markers = [],
 }: {
   sectorStats: Map<number, { total: number; byPlayer: Record<number, number> }>;
   players: { index: number; name: string; color: string }[];
   selectedPlayer: number | 'all';
   selectedSector: number | null;
   onSelectSector: (sec: number | null) => void;
+  markers?: BoardMarker[];
 }) {
   const sectors = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
   const size = 320;
@@ -418,6 +422,7 @@ function DartboardVisual({
           strokeWidth={selectedSector === 25 ? 2.2 : 1.2}
           onPress={() => onSelectSector(selectedSector === 25 ? null : 25)}
         />
+        <DartMarkersLayer markers={markers} size={size} />
         </Svg>
       </View>
     );

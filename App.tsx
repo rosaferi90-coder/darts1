@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BoardTabScreen } from './src/components/BoardTabScreen';
+import type { BoardMarker } from './src/components/DartMarkersLayer';
 import { MatchRecord, summarizeMatches } from './src/utils/matchHistory';
 import { computeOverallLogSummary, computePerPlayerMatchStats, LogTurnLike } from './src/utils/matchLogMetrics';
 import { playDartsFeedback } from './src/utils/dartsSound';
@@ -2028,6 +2029,7 @@ export default function App() {
         )}
         {activeTab === 'board' && (
           <BoardTabScreen
+            markers={state.currentDarts.map((d, i) => ({ id: `${i}-${d.label}`, label: d.label, isBust: state.turnBust }))}
             remainingScore={state.scores[state.activePlayer]}
             lastHit={state.currentDarts[state.currentDarts.length - 1]?.label}
             history={state.history}
