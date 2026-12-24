@@ -6,6 +6,7 @@ function pickRandomStarter(playerCount: number): number {
 ﻿import { matchesToJson, matchesToCsv } from './src/utils/matchExport';
 import React, { useEffect, useMemo, useRef, useState, useCallback} from 'react';
 import {
+import * as Speech from 'expo-speech';
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -1026,18 +1027,26 @@ export default function App() {
   const lastSpokenTurnRef = React.useRef<string>('');
   const speakTurnTotal = React.useCallback((points: number, opts?: { bust?: boolean; legWon?: boolean }) => {
     if (!voiceCalloutEnabled) return;
+    const value = opts?.bust ? 0 : points;
+    const text = opts?.bust ? 'Besokallás, nulla pont' : opts?.legWon ? `Kiszálló, ${value} pont` : `${value} pont`;
+    try {
+      Speech.stop();
+      Speech.speak(text, { language: 'hu-HU', rate: 1.05, pitch: 1.0 });
+      return;
+    } catch {
+      // fallback to browser speechSynthesis if available
+    }
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const text = String(opts?.bust ? 0 : points);
-try {
+    try {
       window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(String(opts?.bust ? 0 : points));
+      const utter = new SpeechSynthesisUtterance(String(value));
       utter.lang = 'hu-HU';
       utter.rate = 1.05;
       window.speechSynthesis.speak(utter);
     } catch {
       // ignore speech errors on unsupported browsers
     }
-    }, [voiceCalloutEnabled]);
+  }, [voiceCalloutEnabled]);
 
 
   const handleThrowZero = () => {
