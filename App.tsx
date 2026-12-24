@@ -1,3 +1,4 @@
+import * as Speech from 'expo-speech';
 function pickRandomStarter(playerCount: number): number {
   if (playerCount <= 1) return 0;
   return Math.floor(Math.random() * playerCount);
@@ -6,7 +7,6 @@ function pickRandomStarter(playerCount: number): number {
 ﻿import { matchesToJson, matchesToCsv } from './src/utils/matchExport';
 import React, { useEffect, useMemo, useRef, useState, useCallback} from 'react';
 import {
-import * as Speech from 'expo-speech';
   Pressable,
   SafeAreaView,
   ScrollView,
