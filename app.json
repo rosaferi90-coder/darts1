@@ -49,6 +49,17 @@
     },
     "runtimeVersion": {
       "policy": "appVersion"
+    },
+    "androidStatusBar": {
+      "hidden": true,
+      "translucent": true,
+      "barStyle": "light-content",
+      "backgroundColor": "#00000000"
+    },
+    "androidNavigationBar": {
+      "visible": "immersive",
+      "barStyle": "dark-content",
+      "backgroundColor": "#00000000"
     }
   }
 }

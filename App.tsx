@@ -1,4 +1,5 @@
 import * as Speech from 'expo-speech';
+import * as NavigationBar from 'expo-navigation-bar';
 function pickRandomStarter(playerCount: number): number {
   if (playerCount <= 1) return 0;
   return Math.floor(Math.random() * playerCount);
@@ -366,7 +367,8 @@ function RangeSelector({
   onChange: (next: RangeFilter) => void;
 }) {
   return (
-    <View style={styles.row}>
+    <>
+      <StatusBar hidden translucent /><View style={styles.row}>
 {RANGE_OPTIONS.map((opt) => (
         <Pressable
           key={opt.key}
@@ -518,6 +520,22 @@ function pickRandomStarterIndex(playerCount: number): number {
 }
 
 export default function App() {
+  React.useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        await NavigationBar.setVisibilityAsync('hidden');
+        await NavigationBar.setBehaviorAsync('overlay-swipe');
+      } catch {
+        // ignore on unsupported platforms
+      }
+    })();
+    return () => {
+      mounted = false;
+      void mounted;
+    };
+  }, []);
+
   const [state, setState] = useState<SnapshotV2>(() =>
     createSnapshotFromSetup(
       {
